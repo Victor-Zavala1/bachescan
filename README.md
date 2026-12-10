@@ -41,6 +41,25 @@ Sempertegui, Lenin Vladimir Usca Huamani y Fidel Vladimir Rios Lira.
 5. **Modo navegador (WebGPU).** En *Ajustes → Motor de inferencia*, el detector y SAM 2.1 exportados a ONNX corren en la GPU
    del usuario con ONNX Runtime Web; el preprocesado, el NMS y la conversión de máscara a polígono están en JavaScript.
 
+### Modelos de una etapa frente al modelo de dos etapas
+
+Los dos tipos de modelo analizan la **vista completa**; cambia quién dibuja el contorno.
+
+| | Modelos de una etapa (YOLO11n/s/l-seg, Mask R-CNN, ensamble) | Modelo de dos etapas (YOLO11m + SAM 2.1) |
+|---|---|---|
+| Pasadas sobre la imagen | Una red, una pasada a 640 px: caja y máscara a la vez | 1) detector YOLO11m a 1 024 px → solo cajas (confianza ≥ 0,20, NMS 0,40); 2) SAM 2.1 con la imagen y esas cajas |
+| Quién hace la máscara | El mismo modelo (en YOLO11-seg, prototipos de baja resolución que se amplían) | SAM: el codificador procesa la imagen una vez (1 024 × 1 024) y el decodificador da una máscara de 256 × 256 por caja |
+| Si no hay detecciones | — | SAM no se ejecuta; cada caja recibe exactamente un contorno |
+| Datos de entrenamiento | Solo fotos de baches con máscara (616 imágenes) | Detector: esas fotos + vistas de calle de SVRDD y RDD2022, que solo tienen cajas. SAM: codificador congelado; decodificador ajustado con las fotos con máscara |
+
+La separación existe por los datos: los conjuntos de calle solo tienen cajas, así que el detector aprende *dónde* hay baches
+con miles de vistas de calle y SAM, preentrenado para segmentar objetos en general, aporta la *forma*. Mask R-CNN tiene
+internamente dos etapas (propuestas y cabeza de máscara), pero es una sola red entrenada solo con las fotos.
+
+El resto no cambia con el modelo: el zoom virtual (sub-vistas 2×2 / 3×3) aplica el modelo completo en cada sub-vista, y la
+medición en metros se calcula sobre la máscara final, venga de YOLO11-seg, de Mask R-CNN o de SAM. En la demo del navegador,
+sin «Contorno con SAM 2.1» solo corre el detector y la medición usa la caja entera (más gruesa).
+
 ## Resultados
 
 ### Comparación de arquitecturas
@@ -102,9 +121,26 @@ navegador, 259 de 264 detecciones coinciden con las de PyTorch y sus máscaras t
 La carpeta [`demo/`](demo/) es una página estática que ejecuta el detector YOLO11m y SAM 2.1 **en la GPU de quien la
 visita** (ONNX Runtime Web + WebGPU), sin servidor de inferencia: descarga los ONNX de
 [VictorZA/bachescan-modelos](https://huggingface.co/VictorZA/bachescan-modelos) (77 MB + 140 MB la primera vez; después
-quedan en la caché del navegador) y las imágenes no salen del equipo. Necesita Chrome o Edge 113+. Ofrece subir fotos,
-umbral, IoU del NMS y contorno con SAM; el mapa, Street View, la medición en metros y las correcciones requieren el
-prototipo completo con Docker. En una RTX 3060 analiza una imagen en ~0,6 s.
+quedan en la caché del navegador). Necesita Chrome o Edge 113+. Tiene dos modos:
+
+- **Fotos:** subir o arrastrar imágenes, que no salen del equipo.
+- **Street View:** con la clave de Google Maps Platform del visitante (solo en la memoria de la pestaña), el navegador pide
+  a Street View Static API la vista que se está mirando, la analiza en WebGPU y mide cada bache sobre la calzada con la
+  misma geometría del servidor ([`demo/geo.js`](demo/geo.js), traducción de `inference/streetview_segmenter.py`; da los
+  mismos valores en 40 máscaras de prueba). Los baches quedan en el mapa y se descargan como GeoJSON.
+
+Respecto al prototipo completo no tiene el zoom virtual (sub-vistas 2×2 / 3×3), el filtro de calzada, los modelos del
+servidor ni las correcciones guardadas. En una RTX 3060 analiza una imagen en ~0,6 s.
+
+Para probarla en local: `python -m http.server 8090 --directory demo` y abre <http://localhost:8090>. Se publica como
+Space estático (gratuito) subiendo solo esa carpeta:
+
+```bash
+hf repo create VictorZA/bachescan --repo-type space --space_sdk static
+python -c "from huggingface_hub import HfApi; HfApi().upload_folder(repo_id='VictorZA/bachescan', repo_type='space', folder_path='demo')"
+```
+
+`demo/webgpu.js` es una copia de `web/webgpu.js` (una prueba verifica que sean iguales).
 
 ![Demo estática con YOLO11m + SAM 2.1 en WebGPU](docs/img/demo_webgpu.jpg)
 
@@ -182,7 +218,7 @@ evaluación y la exportación están en `training/evaluar_*.py`, `training/nms_s
 ├── geospatial/              proyección al suelo, agrupación (DBSCAN) e índice de daño
 ├── ingestion/               cliente de Street View y muestreo de calles de OpenStreetMap
 ├── web/                     interfaz (Leaflet / Google Maps) e inferencia en el navegador (webgpu.js)
-├── demo/                    demo estática solo WebGPU (Space de Hugging Face)
+├── demo/                    demo estática WebGPU: fotos y Street View (Space de Hugging Face)
 ├── models/                  pesos (se descargan; ver models/README.md)
 ├── training/                entrenamiento, evaluación y exportación
 ├── notebooks/               notebooks con sus resultados

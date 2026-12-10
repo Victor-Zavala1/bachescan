@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>BacheScan · segmentación de baches en el navegador (WebGPU)</title>
   <link rel="stylesheet" href="demo.css" />
 </head>
@@ -15,9 +16,14 @@
         <p>Segmentación de baches con YOLO11m + SAM 2.1, ejecutada en tu GPU (WebGPU)</p>
       </div>
     </div>
+    <div class="modes" role="tablist">
+      <button type="button" role="tab" class="mode on" id="modePhotos" aria-selected="true">Fotos</button>
+      <button type="button" role="tab" class="mode" id="modeSv" aria-selected="false">Street View</button>
+    </div>
     <div class="status">
       <span class="chip" id="chipGpu">WebGPU: …</span>
       <span class="chip" id="chipModel">Modelo: sin cargar</span>
+      <span class="chip" id="chipKey" hidden>Clave de Google: en memoria</span>
       <a class="chip link" href="https://github.com/Victor-Zavala1/bachescan" target="_blank" rel="noopener">Código</a>
       <a class="chip link" href="https://huggingface.co/VictorZA/bachescan-modelos" target="_blank" rel="noopener">Modelos</a>
     </div>
@@ -27,14 +33,30 @@
     <section class="viewer">
       <div class="stage" id="stage">
         <img id="img" alt="Imagen analizada" hidden />
+        <div id="pano" hidden></div>
+        <img id="svFrame" alt="Vista de Street View analizada" hidden />
         <canvas id="overlay"></canvas>
         <div class="intro" id="intro">
           <h2>Prueba el modelo con tus fotos</h2>
-          <p>Arrastra aquí fotos de la calzada, capturas de Street View o fotogramas de una cámara, o pulsa
-            <b>Analizar imágenes</b>. Todo corre en tu navegador: <b>las imágenes no salen de tu equipo</b>.</p>
+          <p>Arrastra aquí fotos de la calzada, capturas o fotogramas de una cámara, o pulsa <b>Analizar imágenes</b>.
+            Todo corre en tu navegador: <b>las imágenes no salen de tu equipo</b>. En la pestaña <b>Street View</b> puedes
+            recorrer calles y medir los baches en metros.</p>
           <p class="muted">La primera vez se descargan los modelos desde Hugging Face (77 MB el detector y 140 MB SAM 2.1)
             y quedan guardados en el navegador para las siguientes visitas.</p>
         </div>
+        <form class="keyPanel" id="keyPanel" hidden autocomplete="off">
+          <h2>Street View necesita tu clave de Google</h2>
+          <p>Usa una clave de Google Maps Platform con <b>Maps JavaScript API</b> y <b>Street View Static API</b>
+            habilitadas. La clave queda <b>solo en la memoria de esta pestaña</b> (no se guarda ni se envía a otro sitio
+            que no sea Google) y se borra al cerrarla o recargarla.</p>
+          <p class="muted">Cada «Detectar» hace una solicitud a Street View Static API, que Google factura a tu cuenta
+            (tiene cuota gratuita mensual). Si la clave tiene restricción por sitio web, agrega el dominio de esta página.</p>
+          <div class="keyRow">
+            <input type="password" id="keyInput" placeholder="AIza…" spellcheck="false" autocomplete="off" aria-label="Clave de Google Maps Platform" />
+            <button type="submit" class="btn primary">Usar Street View</button>
+          </div>
+          <p class="keyError" id="keyError" hidden></p>
+        </form>
         <div class="noGpu" id="noGpu" hidden>
           <h2>Este navegador no tiene WebGPU</h2>
           <p>La demo necesita Chrome o Edge 113+ en una computadora con GPU (en Linux, activa WebGPU en
@@ -44,8 +66,14 @@
         <div class="dropHint" id="dropHint" hidden>Suelta las imágenes para analizarlas</div>
       </div>
       <div class="toolbar">
-        <label class="btn primary" id="uploadLabel">Analizar imágenes<input type="file" id="fileInput" accept="image/*" multiple hidden /></label>
-        <button type="button" class="btn" id="btnSample">Ver ejemplo</button>
+        <span class="group photosOnly">
+          <label class="btn primary" id="uploadLabel">Analizar imágenes<input type="file" id="fileInput" accept="image/*" multiple hidden /></label>
+          <button type="button" class="btn" id="btnSample">Ver ejemplo</button>
+        </span>
+        <span class="group svOnly" hidden>
+          <button type="button" class="btn primary" id="btnDetect">Detectar baches en esta vista</button>
+          <button type="button" class="btn" id="btnFrame" hidden>Ver imagen analizada</button>
+        </span>
         <label class="toggle"><input type="checkbox" id="useSam" checked /> Contorno con SAM 2.1</label>
         <label class="slider">Confianza mín. <input type="range" id="conf" min="0.05" max="0.95" step="0.05" value="0.2" /><output id="confOut">0,20</output></label>
         <label class="slider">IoU del NMS <input type="range" id="nms" min="0.3" max="0.9" step="0.05" value="0.4" /><output id="nmsOut">0,40</output></label>
@@ -53,10 +81,21 @@
     </section>
 
     <aside class="side">
+      <div class="svOnly" hidden>
+        <form class="search" id="search"><input id="searchInput" placeholder="Buscar dirección…" aria-label="Buscar dirección" /><button class="btn" type="submit">Ir</button></form>
+        <div id="map" class="map"></div>
+        <p class="muted small">Haz clic en una calle del mapa para abrir Street View, gira la vista hacia la calzada y pulsa
+          «Detectar». Los baches medidos quedan en el mapa con su color de severidad.</p>
+        <div class="legend"><i style="background:#4caf50"></i>&lt; 0,45 m <i style="background:#ff9800"></i>0,45–0,75 m <i style="background:#f44336"></i>&gt; 0,75 m</div>
+        <div class="row">
+          <button type="button" class="btn small" id="btnGeojson" disabled>Descargar GeoJSON (<span id="nFound">0</span>)</button>
+          <button type="button" class="btn small" id="btnClear" disabled>Borrar del mapa</button>
+        </div>
+      </div>
       <h2>Resultados</h2>
       <p id="timing" class="muted"></p>
       <ul id="detList" class="detList"><li class="muted">Todavía no hay imágenes analizadas.</li></ul>
-      <div id="history" class="history"></div>
+      <div id="history" class="history photosOnly"></div>
       <details class="about" open>
         <summary>Sobre el modelo</summary>
         <p>Dos etapas: un detector <b>YOLO11m</b> a 1 024 px propone una caja por bache y <b>SAM 2.1</b> (hiera base+), con su
@@ -67,9 +106,10 @@
           <li>Fotos de prueba (101): F1 de máscara 0,546 en el navegador y 0,536 con PyTorch.</li>
           <li>Umbral 0,20 y NMS 0,40, elegidos en validación.</li>
         </ul>
-        <p class="muted">No se ha evaluado en Lima ni con Google Street View: tómalo como una demo de investigación, no como una
-          herramienta de inspección. La versión completa (mapa, Street View, medición en metros y correcciones) está en el
-          repositorio de código.</p>
+        <p class="muted">La medición en metros supone una calzada plana y la cámara de Street View a 2,5 m de altura; la
+          severidad usa solo el diámetro (bandas inspiradas en ASTM D6433), porque la profundidad no se ve en una imagen.
+          No se ha evaluado en Lima ni con Google Street View: tómalo como una demo de investigación, no como una
+          herramienta de inspección.</p>
       </details>
     </aside>
   </main>
@@ -77,6 +117,7 @@
   <div id="toast" class="toast" hidden></div>
   <script src="config.js"></script>
   <script src="webgpu.js"></script>
+  <script src="geo.js"></script>
   <script src="demo.js"></script>
 </body>
 </html>
