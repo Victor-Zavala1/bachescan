@@ -29,3 +29,5 @@ guardados después en el navegador).
 
 Necesita Chrome o Edge 113+ con WebGPU. Código, notebooks, resultados y el prototipo completo con servidor:
 [github.com/Victor-Zavala1/bachescan](https://github.com/Victor-Zavala1/bachescan).
+
+Autores: Víctor Leandro Zavala Culis, Edgard Ulises Pinedo Sempertegui, Lenin Vladimir Usca Huamani y Fidel Vladimir Rios Lira (FISI, Universidad Nacional Mayor de San Marcos, Lima, Perú). Artículo: *BacheScan: segmentación interactiva de baches sobre Google Maps y Street View mediante YOLO11, SAM 2.1 y geometría monocular de plano de suelo*.

@@ -22,13 +22,18 @@ Pesos entrenados del prototipo **BacheScan**, que segmenta baches en vistas a ni
 El código, los notebooks y el detalle de los experimentos están en el repositorio del prototipo; esta carpeta se descarga
 con `python scripts/descargar_modelos.py --repo VictorZA/bachescan-modelos`.
 
+- Código: <https://github.com/Victor-Zavala1/bachescan>
+- Demo en el navegador (WebGPU): <https://huggingface.co/spaces/VictorZA/bachescan>
+- Autores: Víctor Leandro Zavala Culis, Edgard Ulises Pinedo Sempertegui, Lenin Vladimir Usca Huamani y Fidel Vladimir Rios Lira (Facultad de Ingeniería de Sistemas e Informática, Universidad Nacional Mayor de San Marcos, Lima,
+  Perú). Artículo: *BacheScan: segmentación interactiva de baches sobre Google Maps y Street View mediante YOLO11, SAM 2.1 y geometría monocular de plano de suelo*.
+
 | Archivo | Modelo | Tamaño | Uso en el prototipo |
 |---|---|---|---|
-| `pothole_yolo11n_seg.pt` | YOLO11n-seg | 6 MB | modelo por defecto (servidor) |
+| `pothole_yolo11n_seg.pt` | YOLO11n-seg | 6 MB | servidor (el más eficiente sin GPU) |
 | `pothole_yolo11s_seg.pt` | YOLO11s-seg | 20 MB | servidor |
 | `pothole_yolo11l_seg.pt` | YOLO11l-seg | 53 MB | servidor |
 | `pothole_mask_rcnn_v1.pt` | Mask R-CNN R50-FPN (torchvision) | 168 MB | servidor y ensamble |
-| `pothole_yolo11_det.pt` | YOLO11m de detección, 1 024 px | 39 MB | primera etapa de YOLO11m + SAM 2.1 |
+| `pothole_yolo11_det.pt` | YOLO11m de detección, 1 024 px | 39 MB | primera etapa del modelo por defecto (YOLO11m + SAM 2.1) y de las variantes `det_*` |
 | `pothole_sam21_bplus/` | SAM 2.1 hiera-base+ con el decodificador de máscaras ajustado (formato `transformers`) | 280 MB | segunda etapa (contorno) |
 | `web/pothole_det_m1024.onnx` | el mismo YOLO11m en ONNX (sin NMS; salida `[1, 5, 21504]`) | 77 MB | navegador (WebGPU) |
 | `web/sam_encoder_fp16.onnx`, `web/sam_decoder_fp16.onnx` | SAM 2.1 en ONNX, FP16 | 140 MB | navegador, contorno |
@@ -65,8 +70,11 @@ Nuestra partición de prueba (101 fotos, 274 baches; métricas de máscara con I
 | Mask R-CNN R50-FPN | 0,80 | 0,638 | 0,438 | 0,519 | 0,237 | 57 |
 | YOLO11m (1 024 px) + SAM 2.1 | 0,20 | 0,550 | 0,522 | 0,536 | 0,201 | 111 |
 | YOLO11m + SAM 2.1 en el navegador (ONNX, WebGPU, FP16) | 0,20 | 0,557 | 0,536 | 0,546 | 0,200 | ~590 |
+| YOLO11m + Mask R-CNN (en lugar de SAM) | 0,20 | 0,481 | 0,456 | 0,468 | 0,112 | 195 |
+| YOLO11m + YOLO11n-seg (en lugar de SAM) | 0,20 | 0,362 | 0,343 | 0,352 | 0,068 | 480 |
 
-Ninguna diferencia de F1 en esta partición es significativa (bootstrap pareado, IC 95 %). La prueba de calle comparte
+Entre los cuatro primeros modelos ninguna diferencia de F1 es significativa (bootstrap pareado, IC 95 %); cambiar SAM por
+los modelos de una etapa sí empeora el contorno de forma significativa. La prueba de calle comparte
 ciudades y cámaras con los datos de entrenamiento: **no se ha medido en Lima ni con Google Street View**, que es el uso
 previsto del prototipo.
 

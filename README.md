@@ -12,6 +12,14 @@ Proyecto del curso de Visión Artificial de la Maestría de la Facultad de Ingen
 Universidad Nacional Mayor de San Marcos (Lima, Perú). Autores: Víctor Leandro Zavala Culis, Edgard Ulises Pinedo
 Sempertegui, Lenin Vladimir Usca Huamani y Fidel Vladimir Rios Lira.
 
+Artículo: *BacheScan: segmentación interactiva de baches sobre Google Maps y Street View mediante YOLO11, SAM 2.1 y geometría monocular de plano de suelo*.
+
+| Recurso | Enlace |
+|---|---|
+| Demo en el navegador (WebGPU) | <https://huggingface.co/spaces/VictorZA/bachescan> |
+| Modelos entrenados | <https://huggingface.co/VictorZA/bachescan-modelos> |
+| Código fuente | <https://github.com/Victor-Zavala1/bachescan> |
+
 ![Interfaz: YOLO11m + SAM 2.1 ejecutándose en el navegador con WebGPU](docs/img/interfaz_webgpu_sam.jpg)
 
 ## Contenido
@@ -149,7 +157,7 @@ cambian de tamaño. Reproducible con [`training/evaluar_detector_mascaras.py`](t
 
 ### Demo en el navegador (Hugging Face Space estático)
 
-La carpeta [`demo/`](demo/) es una página estática que ejecuta el detector YOLO11m y SAM 2.1 **en la GPU de quien la
+**Pruébala en <https://huggingface.co/spaces/VictorZA/bachescan>.** La carpeta [`demo/`](demo/) es una página estática que ejecuta el detector YOLO11m y SAM 2.1 **en la GPU de quien la
 visita** (ONNX Runtime Web + WebGPU), sin servidor de inferencia: descarga los ONNX de
 [VictorZA/bachescan-modelos](https://huggingface.co/VictorZA/bachescan-modelos) (77 MB + 140 MB la primera vez; después
 quedan en la caché del navegador). Necesita Chrome o Edge 113+. Tiene dos modos:
@@ -168,22 +176,12 @@ Space estático (gratuito) subiendo solo esa carpeta:
 
 ```bash
 hf repo create VictorZA/bachescan --repo-type space --space_sdk static
-python -c "from huggingface_hub import HfApi; HfApi().upload_folder(repo_id='VictorZA/bachescan', repo_type='space', folder_path='demo')"
+python -c "from huggingface_hub import HfApi; HfApi().upload_folder(repo_id='VictorZA/bachescan', repo_type='space', folder_path='demo', delete_patterns=['style.css'])"
 ```
 
 `demo/webgpu.js` es una copia de `web/webgpu.js` (una prueba verifica que sean iguales).
 
 ![Demo estática con YOLO11m + SAM 2.1 en WebGPU](docs/img/demo_webgpu.jpg)
-
-Para probarla en local: `python -m http.server 8090 --directory demo` y abre <http://localhost:8090>. Se publica como
-Space estático (gratuito) subiendo solo esa carpeta:
-
-```bash
-hf repo create VictorZA/bachescan --repo-type space --space-sdk static
-hf upload VictorZA/bachescan demo . --repo-type space
-```
-
-`demo/webgpu.js` es una copia de `web/webgpu.js` (una prueba verifica que sean iguales).
 
 ### Con Docker
 
@@ -285,6 +283,4 @@ evaluación y la exportación están en `training/evaluar_*.py`, `training/nms_s
 - Google Maps y Street View se usan con la clave de cada usuario y según los términos de Google; el prototipo no guarda
   imágenes de Google.
 
-Si usas este trabajo, cita: V. L. Zavala Culis, E. U. Pinedo Sempertegui, L. V. Usca Huamani y F. V. Rios Lira, *BacheScan:
-segmentación interactiva de baches sobre Google Maps y Street View mediante YOLO11-seg y geometría monocular de plano de
-suelo*, Universidad Nacional Mayor de San Marcos, 2026.
+Si usas este trabajo, cita: V. L. Zavala Culis, E. U. Pinedo Sempertegui, L. V. Usca Huamani y F. V. Rios Lira, *BacheScan: segmentación interactiva de baches sobre Google Maps y Street View mediante YOLO11, SAM 2.1 y geometría monocular de plano de suelo*, Universidad Nacional Mayor de San Marcos, 2026. Código: <https://github.com/Victor-Zavala1/bachescan>.
