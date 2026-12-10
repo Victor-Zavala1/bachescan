@@ -1,0 +1,32 @@
+# Claves: nunca al repositorio (la plantilla .env.example sí)
+.env
+.env.*
+!.env.example
+
+# Pesos entrenados (~1,2 GB): van en el repositorio de modelos de Hugging Face (scripts/descargar_modelos.py)
+models/*
+!models/README.md
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# Datos y salidas locales
+data/*
+!data/.gitkeep
+eval_out/
+training/data/
+training/runs/
+runs/
+
+# Python, Jupyter y editores
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

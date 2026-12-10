@@ -1,0 +1,47 @@
+{
+ "precision_modelo": "fp16",
+ "adapter": {
+  "vendor": "nvidia",
+  "architecture": "ampere",
+  "f16": true
+ },
+ "ort_version": "1.31.1",
+ "conf": 0.2,
+ "nms_iou": 0.4,
+ "n_imagenes": 101,
+ "navegador": {
+  "conf": 0.2,
+  "precision": 0.5568181818181818,
+  "recall": 0.5364963503649635,
+  "f1": 0.5464684014869888,
+  "ap50": 0.41659488876957124,
+  "ap50_95": 0.20031125567194485
+ },
+ "pytorch": {
+  "conf": 0.2,
+  "precision": 0.55,
+  "recall": 0.5218978102189781,
+  "f1": 0.5355805243445694,
+  "ap50": 0.41355526002099646,
+  "ap50_95": 0.2006346764520003
+ },
+ "acuerdo": {
+  "detecciones_navegador": 264,
+  "detecciones_pytorch": 260,
+  "emparejadas_iou_caja_0.9": 259,
+  "iou_mascara_media": 0.9700667935316313,
+  "iou_mascara_mediana": 0.9764387794515257,
+  "fraccion_iou_mascara_0.9": 0.9884169884169884
+ },
+ "latencia_ms_mediana": {
+  "detector": 94.90000000596046,
+  "sam_pre": 10.900000005960464,
+  "sam_encoder": 435.40000000596046,
+  "sam_decoder": 46.89999997615814,
+  "sam_post": 2.4000000059604645
+ },
+ "carga_ms": {
+  "detector": 1122.5,
+  "sam": 5113.200000017881
+ }
+}

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BacheScan · Detección de baches en Street View</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>BacheScan</h1>
+        <p id="subtitle">Segmentación de baches sobre Google Maps y Street View</p>
+      </div>
+    </div>
+    <form id="search" class="search" autocomplete="off">
+      <input id="searchInput" type="text" placeholder="Busca una calle o dirección (p. ej. Av. Venezuela, Lima)" />
+      <button type="submit">Ir</button>
+    </form>
+    <div class="status" id="status">
+      <span class="chip" id="chipGpu">GPU: …</span>
+      <span class="chip" id="chipModel">Modelo: …</span>
+      <span class="chip" id="chipKey">API: …</span>
+      <button id="btnSettings" class="settingsBtn" type="button" aria-haspopup="dialog">Ajustes</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="mapPane">
+      <div id="map" class="map"></div>
+      <div class="legend">
+        <strong>Severidad (diámetro estimado)</strong>
+        <span><i class="dot low"></i>Baja &lt; 0,45 m</span>
+        <span><i class="dot medium"></i>Media 0,45–0,75 m</span>
+        <span><i class="dot critical"></i>Crítica &gt; 0,75 m</span>
+        <button id="btnClear" type="button" class="link">Borrar baches guardados</button>
+      </div>
+      <div id="mapHint" class="mapHint" hidden>Haz clic en el mapa para fijar dónde se tomó la foto.</div>
+    </section>
+
+    <section class="svPane">
+      <div class="svWrap" id="svWrap">
+        <div id="pano" class="pano"></div>
+        <img id="svFrame" class="svFrame" alt="Imagen que analizó el modelo" hidden />
+        <canvas id="overlay" class="overlay"></canvas>
+        <div id="demoView" class="demoView" hidden>
+          <img id="demoImg" alt="Imagen analizada" />
+        </div>
+        <div id="busy" class="busy" hidden><span></span><em id="busyText">Analizando vista…</em></div>
+        <div id="localMode" class="localMode" hidden>
+          <h2>Modo local (sin clave de Google)</h2>
+          <p>El modelo corre en tu GPU. Arrastra aquí fotos de la calzada, capturas de Street View o fotogramas de una cámara,
+            o pulsa <b>Analizar imágenes</b>. Para medir y ubicar los baches en el mapa, activa <b>Medir y georreferenciar</b>
+            y haz clic en el mapa donde estaba la cámara.</p>
+          <p class="muted">Con <code>GOOGLE_MAPS_JS_API_KEY</code> y <code>GOOGLE_STREET_VIEW_API_KEY</code> en <code>.env</code>,
+            el visor pasa a ser Street View y la detección se hace sobre la vista en primera persona.</p>
+        </div>
+        <div id="dropHint" class="dropHint" hidden>Suelta las imágenes para analizarlas</div>
+      </div>
+      <div class="toolbar">
+        <button id="btnDetect" class="primary">Detectar baches en esta vista</button>
+        <label class="upload" id="uploadLabel">Analizar imágenes<input type="file" id="fileInput" accept="image/*" multiple hidden /></label>
+        <button id="btnSample" type="button">Ver ejemplo</button>
+        <label class="field">Modelo <select id="modelSel"></select></label>
+        <label class="conf">Confianza mín. <input type="range" id="conf" min="0.1" max="0.95" step="0.05" value="0.35" /><output id="confOut">0,35</output></label>
+        <label class="toggle" id="autoLabel"><input type="checkbox" id="autoDetect" /> Detección automática al moverse</label>
+      </div>
+      <details class="pose" id="pose">
+        <summary><label class="toggle"><input type="checkbox" id="poseOn" /> Medir y georreferenciar las imágenes subidas</label>
+          <span id="poseLoc" class="muted">sin ubicación: haz clic en el mapa</span></summary>
+        <div class="poseGrid">
+          <label>Rumbo (°)<input type="number" id="poseHeading" value="0" min="0" max="359" step="1" /></label>
+          <label>Cabeceo (°)<input type="number" id="posePitch" value="-20" min="-89" max="0" step="1" /></label>
+          <label>Campo de visión (°)<input type="number" id="poseFov" value="90" min="10" max="120" step="1" /></label>
+          <label>Altura de cámara (m)<input type="number" id="poseHeight" value="2.5" min="0.5" max="5" step="0.1" /></label>
+          <label class="toggle"><input type="checkbox" id="poseSave" checked /> Guardar en el mapa</label>
+        </div>
+        <p class="muted">Valores de una vista de Street View: altura ≈ 2,5 m; para un teléfono a la altura del pecho, ≈ 1,3 m. El rumbo es hacia dónde mira la cámara (0 = norte, 90 = este).</p>
+      </details>
+      <div class="results">
+        <div class="resultsHead">
+          <h2>Resultados</h2>
+          <button type="button" id="btnFrame" class="frameBtn" hidden
+            title="Alterna entre la imagen exacta que analizó el modelo y el visor 360 de Street View">Ver visor 360</button>
+          <span id="timing" class="muted"></span>
+        </div>
+        <div id="reviewBar" class="reviewBar" hidden>
+          <span class="muted">Revisa cada detección con ✓ o ✗ y marca los baches que falten.</span>
+          <span class="reviewActions">
+            <button type="button" id="btnDraw">+ Marcar bache faltante</button>
+            <label class="field">Usar para <select id="splitSel"><option value="train">entrenamiento</option><option value="test">prueba</option></select></label>
+            <button type="button" id="btnSaveReview" class="primary" disabled>Guardar corrección</button>
+          </span>
+          <span id="reviewInfo" class="muted"></span>
+        </div>
+        <ul id="detList" class="detList"><li class="muted">Entra a Street View (arrastra el muñeco o haz clic en una calle) y pulsa «Detectar».</li></ul>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings" class="settings" aria-labelledby="settingsTitle">
+    <form id="settingsForm" method="dialog" autocomplete="off">
+      <h2 id="settingsTitle">Ajustes</h2>
+      <h3 class="settingsSub">Motor de inferencia</h3>
+      <label class="keyField">Dónde corre el modelo
+        <select id="engineSel">
+          <option value="server">Servidor: PyTorch en la GPU del servidor (cajas + contorno)</option>
+          <option value="webgpu">Navegador: WebGPU en esta computadora (solo cajas)</option>
+          <option value="webgpu_sam">Navegador: WebGPU en esta computadora (cajas + contorno con SAM 2.1)</option>
+        </select>
+      </label>
+      <label class="conf">IoU del NMS <input type="range" id="nmsIou" min="0.3" max="0.9" step="0.05" value="0.4" /><output id="nmsIouOut">0,40</output></label>
+      <p class="muted" id="engineInfo">En el modo navegador, el detector YOLO11m (1024 px, ~77 MB, se descarga una vez) corre con ONNX Runtime Web sobre
+        WebGPU y las imágenes no salen de esta computadora. Con SAM 2.1 (~140 MB más en FP16, se descarga una vez) también dibuja
+        el contorno; el tamaño en metros solo lo calcula el servidor. El NMS elimina las cajas que se
+        solapan con otra más segura por encima de este IoU. En Street View el análisis lo sigue haciendo el servidor.</p>
+      <h3 class="settingsSub">Análisis</h3>
+      <label class="keyField">Nivel de detalle
+        <select id="detailSel">
+          <option value="1">Normal: 1 vista (rápido)</option>
+          <option value="4">Detallado: vista completa + 4 subvistas con zoom (2 × 2)</option>
+          <option value="9">Máximo: vista completa + 9 subvistas con zoom (3 × 3)</option>
+        </select>
+      </label>
+      <label class="toggle"><input type="checkbox" id="roadOnly" checked /> Analizar solo la calzada (omitir las zonas sobre el horizonte)</label>
+      <label class="toggle"><input type="checkbox" id="roadFilter" /> Filtro de calzada (experimental): descartar detecciones no rodeadas de pista</label>
+      <p class="muted">El filtro usa un modelo de segmentación urbana (SegFormer, Cityscapes) que se descarga la primera vez (~55 MB).
+        En las fotos cercanas del conjunto de prueba <b>empeoró el resultado</b> (F1 de 0,49 a 0,38) porque no reconoce la pista alrededor
+        del bache; está pensado solo para vistas de calle y aún no se ha validado en Street View.</p>
+      <p class="muted">El modo detallado divide la vista en celdas y analiza cada una con más zoom, lo que ayuda con los baches pequeños o lejanos. En Street View la vista completa y cada subvista son <b>una solicitud a la Static API</b> cada una (Google las factura) y la respuesta tarda más; con imágenes subidas solo aumenta el tiempo de análisis.</p>
+      <h3 class="settingsSub">Claves de Google</h3>
+      <p class="notice">Las claves se guardan <b>solo en la memoria de esta pestaña</b>: no se escriben en el navegador ni en el
+        servidor, y se borran al recargar o cerrar la página, al pulsar «Borrar claves» o tras <span id="idleMin">30</span> minutos sin actividad.</p>
+      <label class="keyField">Clave de Maps JavaScript API <span class="muted">(mapa y visor de Street View)</span>
+        <span class="keyRow"><input type="password" id="mapsKeyInput" autocomplete="off" spellcheck="false" placeholder="AIza…" />
+          <button type="button" class="reveal" data-target="mapsKeyInput">Mostrar</button></span>
+        <span class="keyState muted" id="mapsKeyState"></span>
+      </label>
+      <label class="keyField">Clave de Street View Static API <span class="muted">(imagen que analiza el servidor)</span>
+        <span class="keyRow"><input type="password" id="staticKeyInput" autocomplete="off" spellcheck="false" placeholder="AIza…" />
+          <button type="button" class="reveal" data-target="staticKeyInput">Mostrar</button></span>
+        <span class="keyState muted" id="staticKeyState"></span>
+      </label>
+      <label class="toggle"><input type="checkbox" id="sameKey" /> Usar la misma clave para ambas</label>
+      <p class="muted">Si un campo queda vacío se mantiene la clave actual. Sin clave de la sesión se usa la del archivo <code>.env</code>, si existe.</p>
+      <p id="settingsMsg" class="settingsMsg" role="status"></p>
+      <div class="settingsActions">
+        <button type="button" id="btnTestKey">Probar clave</button>
+        <button type="button" id="btnClearKeys" class="danger">Borrar claves</button>
+        <span class="spacer"></span>
+        <button type="button" id="btnCloseSettings">Cerrar</button>
+        <button type="button" id="btnSaveKeys" class="primary">Guardar en esta sesión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="config.js"></script>
+  <script src="webgpu.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

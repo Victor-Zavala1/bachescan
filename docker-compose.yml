@@ -1,0 +1,29 @@
+# BacheScan en CPU:   docker compose up --build
+# BacheScan en GPU:   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+name: bachescan
+
+services:
+  bachescan:
+    image: bachescan:cpu
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TORCH_INDEX: cpu
+        BACHESCAN_MODELS_REPO: ${BACHESCAN_MODELS_REPO:-}   # solo se usa si models/ no tiene los pesos
+    container_name: bachescan
+    restart: unless-stopped
+    env_file:
+      - path: .env          # opcional: sin .env funciona en modo local con OpenStreetMap
+        required: false
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      DETECTIONS_STORE: /app/data/streetview_detections.geojson
+    ports:
+      - "127.0.0.1:${BACHESCAN_PORT:-8000}:8000"     # solo accesible desde este equipo
+    volumes:
+      - bachescan_data:/app/data                     # baches guardados en el mapa
+
+volumes:
+  bachescan_data:

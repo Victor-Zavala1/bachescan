@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>BacheScan · evaluación WebGPU</title>
+  <style>body{font:14px system-ui;margin:24px;max-width:900px}pre{background:#f4f4f4;padding:10px;white-space:pre-wrap}</style>
+</head>
+<body>
+  <h1>Evaluación del detector en WebGPU</h1>
+  <p>Corre el detector ONNX en este navegador sobre las imágenes de validación y prueba que expone el servidor
+    (<code>WEBGPU_EVAL_DIR</code>) y guarda los candidatos antes del NMS (confianza ≥ 0,05). El barrido del IoU del NMS lo hace
+    <code>training/evaluar_nms_webgpu.py</code>.</p>
+  <p>«Evaluar contornos» corre además SAM 2.1 en el navegador sobre la partición de prueba (detector con confianza ≥ 0,05 y
+    NMS 0,40) y guarda los polígonos; los evalúa <code>training/evaluar_sam_webgpu.py</code>.</p>
+  <button id="go">Evaluar</button> <button id="goSam">Evaluar contornos (SAM 2.1)</button>
+  <pre id="log">Listo.</pre>
+  <script src="config.js"></script>
+  <script src="webgpu.js"></script>
+  <script>
+    const API = (window.APP_CONFIG || {}).apiPrefix || "/api/v1";
+    const log = (t) => { document.getElementById("log").textContent += "\n" + t; };
+    async function run() {
+      document.getElementById("go").disabled = true;
+      const man = await (await fetch(`${API}/webgpu/manifest`)).json();
+      if (!man.eval_enabled) { log("El servidor no tiene WEBGPU_EVAL_DIR."); return; }
+      const model = man.models[0];
+      const gpu = await WebDet.adapterInfo();
+      log(`GPU: ${JSON.stringify(gpu)} · ORT ${WebDet.ORT_VERSION} · ${model.label}`);
+      await WebDet.load(model);
+      log(`Modelo cargado en ${(WebDet.loadMs(model.id) / 1000).toFixed(1)} s`);
+      const list = await (await fetch(`${API}/webgpu/eval/list`)).json();
+      const images = [];
+      for (let k = 0; k < list.length; k++) {
+        const it = list[k];
+        const blob = await (await fetch(`${API}/webgpu/eval/image/${it.split}/${encodeURIComponent(it.name)}`)).blob();
+        const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
+        const r = await WebDet.detect(model, img, { conf: 0.05, iou: 0.5, candConf: 0.05 });
+        images.push({ split: it.split, name: it.name, width: r.width, height: r.height, ms: r.ms,
+                      cands: r.cands.map((c) => [...c.box.map((v) => +v.toFixed(2)), +c.score.toFixed(5)]),
+                      dets_iou050: r.dets.length });
+        URL.revokeObjectURL(img.src);
+        if (k % 20 === 0 || k === list.length - 1) log(`${k + 1}/${list.length} · red ${r.ms.infer.toFixed(1)} ms`);
+      }
+      const med = (a) => { a = a.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+      const summary = { pre: med(images.map((i) => i.ms.pre)), infer: med(images.map((i) => i.ms.infer)), post: med(images.map((i) => i.ms.post)) };
+      const res = await (await fetch(`${API}/webgpu/eval/result`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, ort_version: WebDet.ORT_VERSION, adapter: gpu, user_agent: navigator.userAgent,
+                               load_ms: WebDet.loadMs(model.id), median_ms: summary, images }) })).json();
+      log(`Mediana: prep. ${summary.pre.toFixed(1)} ms · red ${summary.infer.toFixed(1)} ms · NMS ${summary.post.toFixed(1)} ms`);
+      log("Guardado: " + JSON.stringify(res));
+      window.__evalDone = true;
+    }
+    async function runSam() {
+      document.getElementById("goSam").disabled = true;
+      const man = await (await fetch(`${API}/webgpu/manifest`)).json();
+      if (!man.eval_enabled || !man.sam) { log("Falta WEBGPU_EVAL_DIR o SAM en ONNX."); window.__evalDone = "error"; return; }
+      const model = man.models[0], gpu = await WebDet.adapterInfo();
+      const prec = new URLSearchParams(location.search).get("prec") || (gpu.f16 && man.sam.fp16 ? "fp16" : "fp32");
+      const sam = man.sam[prec];
+      log(`GPU: ${JSON.stringify(gpu)} · ${model.label} + SAM 2.1 ${prec}`);
+      await WebDet.load(model); await WebDet.loadSam(sam);
+      log(`SAM cargado en ${(WebDet.loadMs(sam.id) / 1000).toFixed(1)} s`);
+      const list = (await (await fetch(`${API}/webgpu/eval/list`)).json()).filter((i) => i.split === "test");
+      const images = [];
+      for (let k = 0; k < list.length; k++) {
+        const it = list[k];
+        const blob = await (await fetch(`${API}/webgpu/eval/image/${it.split}/${encodeURIComponent(it.name)}`)).blob();
+        const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
+        const r = await WebDet.detect(model, img, { conf: 0.05, iou: model.iou });
+        const s = await WebDet.segment(sam, img, r.dets.map((d) => d.box), r.width, r.height);
+        images.push({ split: it.split, name: it.name, width: r.width, height: r.height, ms: { ...r.ms, sam: s.ms },
+                      dets: r.dets.map((d, i) => ({ score: +d.score.toFixed(5), box: d.box.map((v) => +v.toFixed(2)),
+                                                    polygon: s.polygons[i] && s.polygons[i].map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]) })) });
+        URL.revokeObjectURL(img.src);
+        if (k % 20 === 0 || k === list.length - 1) log(`${k + 1}/${list.length} · detector ${r.ms.infer.toFixed(0)} ms · SAM cod. ${s.ms.encoder.toFixed(0)} ms · dec. ${s.ms.decoder.toFixed(0)} ms · polígonos ${s.ms.post.toFixed(0)} ms`);
+      }
+      const med = (a) => { a = a.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)] || 0; };
+      const withDets = images.filter((i) => i.dets.length);
+      const summary = { detector: med(images.map((i) => i.ms.pre + i.ms.infer + i.ms.post)),
+                        sam_pre: med(withDets.map((i) => i.ms.sam.pre)), sam_encoder: med(withDets.map((i) => i.ms.sam.encoder)),
+                        sam_decoder: med(withDets.map((i) => i.ms.sam.decoder)), sam_post: med(withDets.map((i) => i.ms.sam.post)) };
+      const res = await (await fetch(`${API}/webgpu/eval/result`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "sam", model, sam, precision: prec, ort_version: WebDet.ORT_VERSION, adapter: gpu, user_agent: navigator.userAgent,
+                               load_ms: { detector: WebDet.loadMs(model.id), sam: WebDet.loadMs(sam.id) }, median_ms: summary, images }) })).json();
+      log("Mediana (ms): " + JSON.stringify(summary));
+      log("Guardado: " + JSON.stringify(res));
+      window.__evalDone = true;
+    }
+    document.getElementById("goSam").addEventListener("click", () => runSam().catch((e) => { log("ERROR: " + e.message); window.__evalDone = "error"; }));
+    document.getElementById("go").addEventListener("click", () => run().catch((e) => { log("ERROR: " + e.message); window.__evalDone = "error"; }));
+  </script>
+</body>
+</html>

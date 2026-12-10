@@ -1,0 +1,32 @@
+# Dependencias del prototipo (PyTorch y torchvision se instalan en el Dockerfile, según CPU o GPU)
+fastapi==0.141.1
+starlette==1.7.0
+uvicorn[standard]==0.53.0
+pydantic==2.13.4
+pydantic-settings==2.15.0
+python-dotenv==1.2.3
+python-multipart==0.0.32
+httpx==0.28.1
+httpx2==2.12.0
+requests==2.34.2
+
+ultralytics==8.4.162
+opencv-python==5.0.0.93
+numpy==2.4.6
+pillow==12.2.0
+
+scikit-learn==1.9.0
+shapely==2.1.2
+
+# Modo recorrido por lotes (el prototipo arranca aunque estos servicios no estén)
+psycopg2-binary==2.9.13
+SQLAlchemy==2.1.0
+geoalchemy2==0.20.0
+celery==5.6.3
+redis==8.1.0
+
+pytest==9.1.1
+
+# Filtro de calzada experimental (SegFormer, se descarga al primer uso)
+transformers==5.12.1
+safetensors==0.8.0

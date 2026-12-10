@@ -1,0 +1,220 @@
+---
+title: BacheScan
+emoji: 🕳️
+colorFrom: yellow
+colorTo: gray
+sdk: docker
+app_port: 8000
+base_path: /app/
+pinned: false
+license: agpl-3.0
+short_description: Segmentación de baches en vistas de calle (YOLO11 + SAM 2.1)
+---
+
+# BacheScan
+
+**Segmentación interactiva de baches sobre Google Maps y Street View, con medición de su tamaño y posición.**
+
+BacheScan detecta y segmenta baches en vistas a nivel de calle (Google Street View, fotos subidas por el usuario), estima su
+diámetro y área con geometría monocular de plano de suelo, los ubica en el mapa y permite corregir los resultados para
+reunir nuevos datos de entrenamiento. Ofrece YOLO11n/s/l-seg, Mask R-CNN, un ensamble de ambos y un modelo de dos etapas
+(YOLO11m + SAM 2.1) entrenado también con vistas de calle públicas de seis países, además de un modo que ejecuta el modelo
+de dos etapas **en la GPU del navegador con WebGPU**, sin que la imagen salga del equipo.
+
+Proyecto del curso de Visión Artificial de la Maestría de la Facultad de Ingeniería de Sistemas e Informática,
+Universidad Nacional Mayor de San Marcos (Lima, Perú). Autores: Víctor Leandro Zavala Culis, Edgard Ulises Pinedo
+Sempertegui, Lenin Vladimir Usca Huamani y Fidel Vladimir Rios Lira.
+
+![Interfaz: YOLO11m + SAM 2.1 ejecutándose en el navegador con WebGPU](docs/img/interfaz_webgpu_sam.jpg)
+
+## Contenido
+
+1. [Cómo funciona](#cómo-funciona)
+2. [Resultados](#resultados)
+3. [Ejecutarlo](#ejecutarlo)
+4. [Notebooks y resultados del entrenamiento](#notebooks-y-resultados-del-entrenamiento)
+5. [Estructura del repositorio](#estructura-del-repositorio)
+6. [Limitaciones](#limitaciones)
+7. [Licencias y créditos](#licencias-y-créditos)
+
+## Cómo funciona
+
+![Arquitectura de BacheScan](docs/img/fig_arch2.png)
+
+1. **Imagen.** El usuario recorre Street View en el mapa (con su propia clave de Google, que solo vive en la memoria de la
+   pestaña) o sube fotos. Sin clave, el mapa es de OpenStreetMap.
+2. **Segmentación.** El servidor (PyTorch) aplica el modelo elegido: YOLO11n/s/l-seg, Mask R-CNN, un ensamble de ambos o
+   el modelo de dos etapas **YOLO11m + SAM 2.1**: un detector YOLO11m a 1 024 px propone cajas y SAM 2.1, con su
+   decodificador de máscaras ajustado a baches, dibuja el contorno de cada una.
+3. **Medición.** Con la pose de la vista (cabeceo, rumbo, campo de visión y altura de la cámara) cada píxel del contorno se
+   proyecta al plano del suelo: distancia, diámetro, área y coordenadas; la severidad se clasifica por diámetro.
+4. **Mapa y correcciones.** Los baches se guardan en el mapa (GeoJSON). Cada resultado se puede marcar como correcto o
+   incorrecto y se pueden dibujar los que faltan; las vistas corregidas se guardan como dataset YOLO-seg (de Street View solo
+   se guardan las etiquetas y la pose, nunca la imagen de Google).
+5. **Modo navegador (WebGPU).** En *Ajustes → Motor de inferencia*, el detector y SAM 2.1 exportados a ONNX corren en la GPU
+   del usuario con ONNX Runtime Web; el preprocesado, el NMS y la conversión de máscara a polígono están en JavaScript.
+
+## Resultados
+
+### Comparación de arquitecturas
+
+Siete arquitecturas entrenadas en igualdad de condiciones (A100, dos semillas) sobre un conjunto público de fotos de baches
+re-partido por fotografía de origen, porque la partición original tenía fuga de datos (las mismas fotos aumentadas en
+entrenamiento y prueba). Partición de prueba, métricas de máscara, media ± desviación estándar:
+
+| Modelo | Parám. (M) | mAP50 | mAP50:95 | P | R | F1 | ms/img |
+|---|---|---|---|---|---|---|---|
+| YOLOv8n-seg | 3,3 | 0,376 ± 0,015 | 0,176 ± 0,000 | 0,508 | 0,449 | 0,476 ± 0,013 | 14,6 |
+| YOLO11n-seg | 2,8 | 0,398 ± 0,000 | 0,197 ± 0,006 | 0,495 | 0,449 | 0,471 ± 0,022 | 16,6 |
+| YOLO11s-seg | 10,1 | 0,386 ± 0,015 | 0,184 ± 0,003 | 0,541 | 0,412 | 0,468 ± 0,034 | 16,1 |
+| YOLO11m-seg | 22,4 | 0,375 ± 0,020 | 0,172 ± 0,013 | 0,578 | 0,434 | 0,495 ± 0,057 | 18,2 |
+| YOLO11l-seg | 27,6 | 0,419 ± 0,014 | 0,200 ± 0,013 | 0,516 | 0,438 | 0,473 ± 0,011 | 25,9 |
+| Mask R-CNN R50-FPN | 43,9 | **0,481 ± 0,045** | **0,242 ± 0,002** | 0,623 | 0,485 | **0,543 ± 0,015** | 33,7 |
+| Mask R-CNN R50-FPN v2 | 45,9 | 0,445 ± 0,007 | 0,227 ± 0,003 | 0,612 | 0,482 | 0,539 ± 0,034 | 36,4 |
+
+![Comparación de arquitecturas](docs/img/fig_comparacion_modelos.png)
+
+### Modelo de dos etapas en vistas de calle
+
+El detector se entrenó con nuestras fotos más **SVRDD** (vistas de Baidu en Pekín) y **RDD2022** (Japón, India, República
+Checa, Noruega, EE. UU. y China): 8 362 imágenes de entrenamiento, con imágenes sin bache como negativos. Prueba de calle de
+868 vistas (795 baches), métricas de caja; el umbral y el IoU del NMS se eligieron en una validación de calle aparte:
+
+| Detector | P | R | F1 | AP50 | AP50:95 |
+|---|---|---|---|---|---|
+| YOLO11n-seg (prototipo) | 0,091 | 0,059 | 0,072 | 0,012 | 0,004 |
+| Detector v1 (YOLO11m 640 px, sin RDD2022) | 0,285 | 0,166 | 0,210 | 0,104 | 0,034 |
+| YOLO11m 640 px | 0,645 | 0,521 | 0,576 | 0,534 | 0,242 |
+| YOLO11l 1 024 px | 0,712 | 0,507 | 0,592 | 0,569 | 0,266 |
+| **YOLO11m 1 024 px, NMS 0,40 (elegido)** | **0,715** | **0,551** | **0,622** | **0,583** | 0,272 |
+
+![Detectores en vistas de calle y barrido del IoU del NMS](docs/img/fig_yolo_sam.png)
+
+TTA, inferencia por recortes, fusión de cajas con Mask R-CNN y pseudoetiquetado no mejoraron en validación y se descartaron.
+Bajar el IoU del NMS de 0,7 (valor por defecto de Ultralytics) a 0,40 sumó +0,030 de F1 [IC 95 %: +0,018; +0,043].
+
+### Contornos en nuestra partición de prueba
+
+101 fotos, 274 baches, métricas de máscara, cada modelo en su umbral validado (RTX 3060):
+
+| Modelo | P | R | F1 | AP50:95 | ms/img |
+|---|---|---|---|---|---|
+| YOLO11n-seg | 0,561 | 0,438 | 0,492 | 0,170 | 49 |
+| Mask R-CNN R50-FPN | 0,638 | 0,438 | 0,519 | 0,237 | 57 |
+| Ensamble YOLO11n-seg + Mask R-CNN | 0,712 | 0,423 | 0,531 | 0,218 | 74 |
+| YOLO11m + SAM 2.1 (servidor, PyTorch) | 0,550 | 0,522 | 0,536 | 0,201 | 111 |
+| YOLO11m + SAM 2.1 (navegador, WebGPU FP16) | 0,557 | 0,536 | 0,546 | 0,200 | ~590 |
+
+En estas fotos cercanas ninguna diferencia de F1 es significativa (bootstrap pareado de imágenes, 2 000 remuestreos). En el
+navegador, 259 de 264 detecciones coinciden con las de PyTorch y sus máscaras tienen un IoU medio de 0,970.
+
+## Ejecutarlo
+
+### En línea (Hugging Face Space)
+
+El Space corre en CPU: el modo servidor con YOLO11m + SAM 2.1 tarda varios segundos por imagen. El **modo navegador**
+(*Ajustes → Motor de inferencia → Navegador*) usa la GPU de quien lo visita; necesita Chrome o Edge recientes. Si dentro de
+la página del Space no arranca WebGPU, abre la aplicación directamente en su dominio `*.hf.space`.
+
+### Con Docker
+
+Requisitos: Docker (Docker Desktop en Windows y macOS). Los pesos (~1,2 GB) no están en este repositorio: se descargan del
+repositorio de modelos de Hugging Face al construir la imagen, o antes con `python scripts/descargar_modelos.py`.
+
+```bash
+git clone https://github.com/Victor-Zavala1/bachescan.git
+cd bachescan
+export BACHESCAN_MODELS_REPO=Victor-Zavala1/bachescan-modelos          # PowerShell: $env:BACHESCAN_MODELS_REPO = "Victor-Zavala1/bachescan-modelos"
+docker compose up --build -d                                        # CPU
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d   # GPU NVIDIA (CUDA 12.6)
+```
+
+Abre <http://localhost:8000/app/>. Para detenerlo, `docker compose down` (los baches guardados se conservan en el volumen
+`bachescan_data`; `docker compose down -v` los borra). El puerto solo escucha en `127.0.0.1`: para publicarlo en un servidor,
+pon delante un proxy inverso con HTTPS (WebGPU exige HTTPS fuera de `localhost`) y autenticación.
+
+### Sin Docker
+
+```bash
+python -m venv .venv && source .venv/bin/activate              # Windows: .venv\Scripts\activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126   # o /whl/cpu
+pip install -r requirements.txt
+python scripts/descargar_modelos.py --repo Victor-Zavala1/bachescan-modelos
+uvicorn main:app --port 8000
+python -m pytest tests -q
+```
+
+### Claves de Google (opcionales)
+
+Sin claves funciona con OpenStreetMap y fotos subidas. Para usar Google Maps y Street View, escribe tus claves en
+*Ajustes* (quedan solo en la memoria de la pestaña) o, en tu propio servidor, copia `.env.example` como `.env`. **No subas
+`.env` a ningún repositorio** y restringe la clave del navegador a tu dominio en Google Cloud.
+
+## Notebooks y resultados del entrenamiento
+
+Los notebooks se pueden leer sin ejecutar nada: guardan las salidas de las corridas originales.
+
+| Notebook | Contenido |
+|---|---|
+| [`notebooks/BacheScan_entrenamiento.ipynb`](notebooks/BacheScan_entrenamiento.ipynb) | Datos, fuga de datos y nueva partición, entrenamiento de YOLO11n/s-seg, control con fuga, latencia, geometría de medición y la sección 10: modelo de dos etapas (datos de SVRDD y RDD2022, curvas del detector y de SAM, vistas de calle, barrido del NMS, contornos y ejecución en el navegador) |
+| [`notebooks/BacheScan_comparacion_modelos.ipynb`](notebooks/BacheScan_comparacion_modelos.ipynb) | Comparación de YOLOv8n, YOLO11 n/s/m/l y Mask R-CNN v1/v2 con dos semillas (A100 de 40 GB) |
+
+| Carpeta | Contenido |
+|---|---|
+| `resultados/entrenamiento/` | métricas de prueba, control con fuga, robustez, geometría y curvas de YOLO11n/s-seg |
+| `resultados/comparacion/` | tablas por modelo y por semilla, y figuras de la comparación |
+| `resultados/detector_v2/` | composición de datos, curvas por época, evaluación en vistas de calle, barridos del NMS, contornos y WebGPU |
+| `resultados/yolo_sam/` | selección del detector, ajuste de SAM 2.1 y evaluación del modelo de dos etapas (versión 1) |
+
+**Reproducir el entrenamiento** (no hace falta para usar el prototipo): `training/bachescan_train.py` (YOLO11-seg, GPU
+local), `training/modal_comparacion.py`, `training/modal_yolo_sam.py` y `training/modal_detector_v2.py` (A100 en
+[Modal](https://modal.com)). SVRDD y RDD2022 se descargan de sus fuentes oficiales y deben respetar sus términos. La
+evaluación y la exportación están en `training/evaluar_*.py`, `training/nms_sweep.py` y `training/exportar_sam_onnx.py`.
+
+## Estructura del repositorio
+
+```
+├── main.py                  servidor FastAPI (API, interfaz web y modelos ONNX)
+├── api/                     rutas: segmentación, Street View, correcciones, WebGPU
+├── inference/               modelos (YOLO-seg, Mask R-CNN, ensamble, YOLO11m + SAM 2.1), geometría y filtros
+├── geospatial/              proyección al suelo, agrupación (DBSCAN) e índice de daño
+├── ingestion/               cliente de Street View y muestreo de calles de OpenStreetMap
+├── web/                     interfaz (Leaflet / Google Maps) e inferencia en el navegador (webgpu.js)
+├── models/                  pesos (se descargan; ver models/README.md)
+├── training/                entrenamiento, evaluación y exportación
+├── notebooks/               notebooks con sus resultados
+├── resultados/              métricas (JSON, CSV) y figuras
+├── scripts/                 descargar_modelos.py
+├── tests/                   pruebas (pytest)
+├── docs/img/                figuras de este README
+├── Dockerfile, docker-compose*.yml
+└── LICENSE                  AGPL-3.0
+```
+
+## Limitaciones
+
+- **Sin evaluación en el dominio de uso.** Las métricas son de fotos públicas y de vistas de calle de Pekín y otros seis
+  países, que comparten origen con los datos de entrenamiento. No se ha medido con Google Street View de Lima; para ello
+  están `training/mapillary_lima.py`, `training/etiquetar.py` y `training/evaluar_lima.py`.
+- **Medición aproximada.** Supone suelo plano y una pose conocida; la profundidad no es observable y la severidad se
+  aproxima por diámetro.
+- **Sin autenticación.** El prototipo no tiene usuarios; no lo publiques sin un proxy con autenticación.
+
+## Licencias y créditos
+
+- Código y pesos: **AGPL-3.0** (ver `LICENSE`), porque usan [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
+  (AGPL-3.0).
+- [SAM 2.1](https://github.com/facebookresearch/sam2) (Apache-2.0), [ONNX Runtime Web](https://onnxruntime.ai) (MIT),
+  [Leaflet](https://leafletjs.com) (BSD-2-Clause), mapas de © colaboradores de OpenStreetMap.
+- Datos: conjunto de segmentación de baches
+  ([manot/pothole-segmentation](https://huggingface.co/datasets/manot/pothole-segmentation)); **SVRDD** — M. Ren et al.,
+  “An annotated street view image dataset for automated road damage detection,” *Scientific Data* 11, 407 (2024),
+  doi:10.1038/s41597-024-03263-7; **RDD2022** — D. Arya et al., “RDD2022: A multi-national image dataset for automatic road
+  damage detection,” *Geoscience Data Journal* (2024), doi:10.1002/gdj3.260. Las imágenes de estos conjuntos no se
+  redistribuyen.
+- Google Maps y Street View se usan con la clave de cada usuario y según los términos de Google; el prototipo no guarda
+  imágenes de Google.
+
+Si usas este trabajo, cita: V. L. Zavala Culis, E. U. Pinedo Sempertegui, L. V. Usca Huamani y F. V. Rios Lira, *BacheScan:
+segmentación interactiva de baches sobre Google Maps y Street View mediante YOLO11-seg y geometría monocular de plano de
+suelo*, Universidad Nacional Mayor de San Marcos, 2026.

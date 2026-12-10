@@ -1,0 +1,139 @@
+{
+ "ours": {
+  "train": 616,
+  "val": 102,
+  "test": 101
+ },
+ "svrdd": {
+  "train": {
+   "con_bache": 472,
+   "sin_bache": 1500,
+   "cajas": 679
+  },
+  "val": {
+   "con_bache": 80,
+   "sin_bache": 80,
+   "cajas": 115
+  },
+  "test": {
+   "con_bache": 75,
+   "sin_bache": 75,
+   "cajas": 124
+  }
+ },
+ "rdd2022": {
+  "China_MotorBike": {
+   "train": {
+    "con_bache": 135,
+    "sin_bache": 135,
+    "cajas": 187
+   },
+   "val_calle": {
+    "con_bache": 15,
+    "sin_bache": 15,
+    "cajas": 22
+   },
+   "test_calle": {
+    "con_bache": 14,
+    "sin_bache": 14,
+    "cajas": 26
+   }
+  },
+  "Czech": {
+   "train": {
+    "con_bache": 129,
+    "sin_bache": 129,
+    "cajas": 164
+   },
+   "val_calle": {
+    "con_bache": 14,
+    "sin_bache": 14,
+    "cajas": 16
+   },
+   "test_calle": {
+    "con_bache": 11,
+    "sin_bache": 11,
+    "cajas": 17
+   }
+  },
+  "India": {
+   "train": {
+    "con_bache": 1234,
+    "sin_bache": 1234,
+    "cajas": 2581
+   },
+   "val_calle": {
+    "con_bache": 153,
+    "sin_bache": 153,
+    "cajas": 295
+   },
+   "test_calle": {
+    "con_bache": 143,
+    "sin_bache": 143,
+    "cajas": 311
+   }
+  },
+  "Japan": {
+   "train": {
+    "con_bache": 1100,
+    "sin_bache": 1100,
+    "cajas": 1757
+   },
+   "val_calle": {
+    "con_bache": 147,
+    "sin_bache": 147,
+    "cajas": 238
+   },
+   "test_calle": {
+    "con_bache": 143,
+    "sin_bache": 143,
+    "cajas": 248
+   }
+  },
+  "Norway": {
+   "train": {
+    "con_bache": 201,
+    "sin_bache": 201,
+    "cajas": 377
+   },
+   "val_calle": {
+    "con_bache": 20,
+    "sin_bache": 20,
+    "cajas": 29
+   },
+   "test_calle": {
+    "con_bache": 35,
+    "sin_bache": 35,
+    "cajas": 55
+   }
+  },
+  "United_States": {
+   "train": {
+    "con_bache": 88,
+    "sin_bache": 88,
+    "cajas": 106
+   },
+   "val_calle": {
+    "con_bache": 15,
+    "sin_bache": 15,
+    "cajas": 15
+   },
+   "test_calle": {
+    "con_bache": 13,
+    "sin_bache": 13,
+    "cajas": 14
+   }
+  }
+ },
+ "pool": 9035,
+ "copiadas": 19356,
+ "tareas": 19356,
+ "total": {
+  "train": 8362,
+  "ours_val": 102,
+  "val_calle": 888,
+  "test_calle": 868,
+  "ours_test": 101,
+  "pool": 9035
+ }
+}

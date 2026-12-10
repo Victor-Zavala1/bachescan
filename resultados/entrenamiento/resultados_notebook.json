@@ -1,0 +1,77 @@
+{
+ "test": {
+  "yolo11n-seg-pothole": {
+   "params_M": 2.842803,
+   "box_p": 0.50991909983957,
+   "box_r": 0.48606546205604123,
+   "box_map50": 0.4374948634277337,
+   "box_map": 0.2393398215454316,
+   "mask_p": 0.50991909983957,
+   "mask_r": 0.48606546205604123,
+   "mask_f1": 0.49770663594020387,
+   "mask_map50": 0.4413666374376626,
+   "mask_map": 0.20864155425759892
+  },
+  "yolo11s-seg-pothole": {
+   "params_M": 10.082675,
+   "box_p": 0.5862237807214432,
+   "box_r": 0.4033175826592888,
+   "box_map50": 0.4130198073103015,
+   "box_map": 0.2401554485238196,
+   "mask_p": 0.6037983525286613,
+   "mask_r": 0.42700729927007297,
+   "mask_f1": 0.5002423170014282,
+   "mask_map50": 0.40991741734910636,
+   "mask_map": 0.19726448126468668
+  }
+ },
+ "control_con_fuga": {
+  "params_M": 2.842803,
+  "box_p": 0.8422752259045586,
+  "box_r": 0.8872549019607843,
+  "box_map50": 0.9041602414088978,
+  "box_map": 0.6854508005051598,
+  "mask_p": 0.8422443085611538,
+  "mask_r": 0.8898249264100321,
+  "mask_f1": 0.8653810884149382,
+  "mask_map50": 0.8998462789579729,
+  "mask_map": 0.6248443172923186
+ },
+ "latencia": {
+  "yolo11n-seg": {
+   "GPU mediana (ms)": 14.070250006625429,
+   "GPU P90 (ms)": 20.367869967594743,
+   "CPU mediana (ms)": 37.18790004495531
+  },
+  "yolo11s-seg": {
+   "GPU mediana (ms)": 17.447700025513768,
+   "GPU P90 (ms)": 25.50543996039778,
+   "CPU mediana (ms)": 80.40219999384135
+  }
+ },
+ "dataset": {
+  "images": {
+   "train": 616,
+   "test": 101,
+   "val": 102
+  },
+  "instances": {
+   "train": 1546,
+   "test": 274,
+   "val": 279
+  },
+  "source_images": 819,
+  "unique_sources": 269,
+  "orig_split_leak_groups": 154
+ },
+ "fuga": {
+  "imagenes_exportadas": 819,
+  "fotografias_de_origen": 269,
+  "copias_por_fotografia_media": 3.04,
+  "copias_por_fotografia_max": 6,
+  "origenes_en_train_y_evaluacion": 154,
+  "porcentaje_de_origenes_con_fuga": 57.2,
+  "imagenes_de_evaluacion_con_origen_visto_en_train": 212,
+  "imagenes_de_evaluacion": 237
+ }
+}

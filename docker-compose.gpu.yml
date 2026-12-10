@@ -1,0 +1,18 @@
+# Se combina con docker-compose.yml para usar la GPU NVIDIA (CUDA 12.6)
+services:
+  bachescan:
+    image: bachescan:gpu
+    build:
+      args:
+        TORCH_INDEX: cu126
+    environment:
+      INFERENCE_DEVICE: auto
+      INFERENCE_HALF: "true"
+    shm_size: 1gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

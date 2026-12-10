@@ -1,0 +1,13 @@
+# Evaluación del detector en WebGPU (opcional). Monta un dataset YOLO (images/val, images/test, labels/...) de solo
+# lectura y activa la página /app/eval_webgpu.html; los candidatos se guardan en ./eval_out/eval_webgpu.json.
+#
+#   $env:BACHESCAN_EVAL_DATA = "D:\ruta\a\pothole_seg"     # obligatorio: el dataset no va en el repositorio
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.eval.yml up --build -d
+services:
+  bachescan:
+    environment:
+      WEBGPU_EVAL_DIR: /eval
+      WEBGPU_EVAL_OUT: /app/eval_out/eval_webgpu.json
+    volumes:
+      - ${BACHESCAN_EVAL_DATA:?Define BACHESCAN_EVAL_DATA con la ruta del dataset YOLO}:/eval:ro
+      - ./eval_out:/app/eval_out

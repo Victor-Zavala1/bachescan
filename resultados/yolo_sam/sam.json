@@ -1,0 +1,163 @@
+{
+ "acuerdo_postproceso": 1.0,
+ "historial": [
+  {
+   "epoca": 0,
+   "val_iou_caja_exacta": 0.7576328765452903,
+   "val_iou_caja_ruido": 0.7468945529329877
+  },
+  {
+   "epoca": 1,
+   "loss": 0.21122587420870073,
+   "val_iou_caja_exacta": 0.7988364284310268,
+   "val_iou_caja_ruido": 0.7829298802514661
+  },
+  {
+   "epoca": 2,
+   "loss": 0.17993183586771044,
+   "val_iou_caja_exacta": 0.7962071912507901,
+   "val_iou_caja_ruido": 0.7819369623313778
+  },
+  {
+   "epoca": 3,
+   "loss": 0.15818016730839074,
+   "val_iou_caja_exacta": 0.7876759534628579,
+   "val_iou_caja_ruido": 0.7819377375417852
+  },
+  {
+   "epoca": 4,
+   "loss": 0.14616346222474533,
+   "val_iou_caja_exacta": 0.7885833207112762,
+   "val_iou_caja_ruido": 0.7816414813801401
+  },
+  {
+   "epoca": 5,
+   "loss": 0.14311455614041083,
+   "val_iou_caja_exacta": 0.7952134561961367,
+   "val_iou_caja_ruido": 0.784690770751335
+  },
+  {
+   "epoca": 6,
+   "loss": 0.1352663836733933,
+   "val_iou_caja_exacta": 0.7921891804909741,
+   "val_iou_caja_ruido": 0.7829984809170293
+  },
+  {
+   "epoca": 7,
+   "loss": 0.12828661964302607,
+   "val_iou_caja_exacta": 0.7896136050959606,
+   "val_iou_caja_ruido": 0.7817640773469743
+  },
+  {
+   "epoca": 8,
+   "loss": 0.12131068079729285,
+   "val_iou_caja_exacta": 0.7967720981429524,
+   "val_iou_caja_ruido": 0.7855797486533055
+  },
+  {
+   "epoca": 9,
+   "loss": 0.11629891618410058,
+   "val_iou_caja_exacta": 0.7916363518548875,
+   "val_iou_caja_ruido": 0.781856173150875
+  },
+  {
+   "epoca": 10,
+   "loss": 0.10946952806103348,
+   "val_iou_caja_exacta": 0.7874846470132835,
+   "val_iou_caja_ruido": 0.77812561818919
+  },
+  {
+   "epoca": 11,
+   "loss": 0.10732637818828963,
+   "val_iou_caja_exacta": 0.7913494884338873,
+   "val_iou_caja_ruido": 0.7795562416941835
+  },
+  {
+   "epoca": 12,
+   "loss": 0.1045611220190652,
+   "val_iou_caja_exacta": 0.7906401099082077,
+   "val_iou_caja_ruido": 0.7821201421814117
+  },
+  {
+   "epoca": 13,
+   "loss": 0.09964926913534307,
+   "val_iou_caja_exacta": 0.7863918488930736,
+   "val_iou_caja_ruido": 0.7784691413214183
+  },
+  {
+   "epoca": 14,
+   "loss": 0.09587083079332713,
+   "val_iou_caja_exacta": 0.7846988860251234,
+   "val_iou_caja_ruido": 0.7756594311388791
+  },
+  {
+   "epoca": 15,
+   "loss": 0.09498507360445194,
+   "val_iou_caja_exacta": 0.7875093046034116,
+   "val_iou_caja_ruido": 0.779384841784725
+  },
+  {
+   "epoca": 16,
+   "loss": 0.09007769755843172,
+   "val_iou_caja_exacta": 0.7865925443309074,
+   "val_iou_caja_ruido": 0.7803623138571963
+  },
+  {
+   "epoca": 17,
+   "loss": 0.08871247864823185,
+   "val_iou_caja_exacta": 0.7862866593830993,
+   "val_iou_caja_ruido": 0.7779641208805419
+  },
+  {
+   "epoca": 18,
+   "loss": 0.08671135507007637,
+   "val_iou_caja_exacta": 0.7873471376496026,
+   "val_iou_caja_ruido": 0.7800930961498187
+  },
+  {
+   "epoca": 19,
+   "loss": 0.08454198779833347,
+   "val_iou_caja_exacta": 0.7848545983706808,
+   "val_iou_caja_ruido": 0.7791777677116177
+  },
+  {
+   "epoca": 20,
+   "loss": 0.08401528037165767,
+   "val_iou_caja_exacta": 0.783103164656917,
+   "val_iou_caja_ruido": 0.7779229646449931
+  },
+  {
+   "epoca": 21,
+   "loss": 0.08269630397958896,
+   "val_iou_caja_exacta": 0.7831951255869521,
+   "val_iou_caja_ruido": 0.7770176733350036
+  },
+  {
+   "epoca": 22,
+   "loss": 0.0818797381019644,
+   "val_iou_caja_exacta": 0.7835396738147181,
+   "val_iou_caja_ruido": 0.7776425161405558
+  },
+  {
+   "epoca": 23,
+   "loss": 0.0804227542545795,
+   "val_iou_caja_exacta": 0.7836867025540425,
+   "val_iou_caja_ruido": 0.7780148633656204
+  },
+  {
+   "epoca": 24,
+   "loss": 0.0813683092524701,
+   "val_iou_caja_exacta": 0.7834437698414817,
+   "val_iou_caja_ruido": 0.7773587894291957
+  },
+  {
+   "epoca": 25,
+   "loss": 0.08052190291317235,
+   "val_iou_caja_exacta": 0.7834599154612071,
+   "val_iou_caja_ruido": 0.7773966392015904
+  }
+ ],
+ "mejor_val_iou_ruido": 0.7855797486533055,
+ "epoca_elegida": 8,
+ "minutos": 22.7
+}
