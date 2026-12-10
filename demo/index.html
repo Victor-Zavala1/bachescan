@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BacheScan · segmentación de baches en el navegador (WebGPU)</title>
+  <link rel="stylesheet" href="demo.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>BacheScan</h1>
+        <p>Segmentación de baches con YOLO11m + SAM 2.1, ejecutada en tu GPU (WebGPU)</p>
+      </div>
+    </div>
+    <div class="status">
+      <span class="chip" id="chipGpu">WebGPU: …</span>
+      <span class="chip" id="chipModel">Modelo: sin cargar</span>
+      <a class="chip link" href="https://github.com/Victor-Zavala1/bachescan" target="_blank" rel="noopener">Código</a>
+      <a class="chip link" href="https://huggingface.co/VictorZA/bachescan-modelos" target="_blank" rel="noopener">Modelos</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="viewer">
+      <div class="stage" id="stage">
+        <img id="img" alt="Imagen analizada" hidden />
+        <canvas id="overlay"></canvas>
+        <div class="intro" id="intro">
+          <h2>Prueba el modelo con tus fotos</h2>
+          <p>Arrastra aquí fotos de la calzada, capturas de Street View o fotogramas de una cámara, o pulsa
+            <b>Analizar imágenes</b>. Todo corre en tu navegador: <b>las imágenes no salen de tu equipo</b>.</p>
+          <p class="muted">La primera vez se descargan los modelos desde Hugging Face (77 MB el detector y 140 MB SAM 2.1)
+            y quedan guardados en el navegador para las siguientes visitas.</p>
+        </div>
+        <div class="noGpu" id="noGpu" hidden>
+          <h2>Este navegador no tiene WebGPU</h2>
+          <p>La demo necesita Chrome o Edge 113+ en una computadora con GPU (en Linux, activa WebGPU en
+            <code>chrome://flags</code>). Si estás viendo la página dentro de Hugging Face, prueba abriéndola en su propia pestaña.</p>
+        </div>
+        <div class="busy" id="busy" hidden><span></span><em id="busyText">Analizando…</em></div>
+        <div class="dropHint" id="dropHint" hidden>Suelta las imágenes para analizarlas</div>
+      </div>
+      <div class="toolbar">
+        <label class="btn primary" id="uploadLabel">Analizar imágenes<input type="file" id="fileInput" accept="image/*" multiple hidden /></label>
+        <button type="button" class="btn" id="btnSample">Ver ejemplo</button>
+        <label class="toggle"><input type="checkbox" id="useSam" checked /> Contorno con SAM 2.1</label>
+        <label class="slider">Confianza mín. <input type="range" id="conf" min="0.05" max="0.95" step="0.05" value="0.2" /><output id="confOut">0,20</output></label>
+        <label class="slider">IoU del NMS <input type="range" id="nms" min="0.3" max="0.9" step="0.05" value="0.4" /><output id="nmsOut">0,40</output></label>
+      </div>
+    </section>
+
+    <aside class="side">
+      <h2>Resultados</h2>
+      <p id="timing" class="muted"></p>
+      <ul id="detList" class="detList"><li class="muted">Todavía no hay imágenes analizadas.</li></ul>
+      <div id="history" class="history"></div>
+      <details class="about" open>
+        <summary>Sobre el modelo</summary>
+        <p>Dos etapas: un detector <b>YOLO11m</b> a 1 024 px propone una caja por bache y <b>SAM 2.1</b> (hiera base+), con su
+          decodificador de máscaras ajustado a baches, dibuja el contorno dentro de cada caja. El detector se entrenó con fotos
+          de baches y con vistas a nivel de calle de <b>SVRDD</b> (Pekín) y <b>RDD2022</b> (seis países).</p>
+        <ul>
+          <li>Vistas de calle de prueba (868): F1 de caja 0,622 (P 0,715 · R 0,551).</li>
+          <li>Fotos de prueba (101): F1 de máscara 0,546 en el navegador y 0,536 con PyTorch.</li>
+          <li>Umbral 0,20 y NMS 0,40, elegidos en validación.</li>
+        </ul>
+        <p class="muted">No se ha evaluado en Lima ni con Google Street View: tómalo como una demo de investigación, no como una
+          herramienta de inspección. La versión completa (mapa, Street View, medición en metros y correcciones) está en el
+          repositorio de código.</p>
+      </details>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="config.js"></script>
+  <script src="webgpu.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>

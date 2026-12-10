@@ -28,7 +28,7 @@ COPY . .
 
 # Pesos: si ya están en models/ no se descarga nada. Para un repositorio de modelos privado, el token se pasa como
 # secreto de construcción HF_TOKEN (no queda en la imagen).
-ARG BACHESCAN_MODELS_REPO=""
+ARG BACHESCAN_MODELS_REPO="VictorZA/bachescan-modelos"
 RUN --mount=type=secret,id=HF_TOKEN,mode=0444,required=false \
     HF_TOKEN="$(cat /run/secrets/HF_TOKEN 2>/dev/null || true)" \
     python scripts/descargar_modelos.py --repo "${BACHESCAN_MODELS_REPO}"

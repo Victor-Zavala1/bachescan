@@ -80,3 +80,10 @@ def test_sam_eval_result_goes_to_its_own_file(monkeypatch, tmp_path):
     c = TestClient(app)
     assert c.post("/api/v1/webgpu/eval/result", json={"mode": "sam", "images": []}).json()["saved"].endswith("res_sam.json")
     assert c.post("/api/v1/webgpu/eval/result", json={"images": []}).json()["saved"] == str(out)
+
+
+def test_static_demo_uses_the_same_browser_inference_code():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    demo = os.path.join(root, "demo", "webgpu.js")
+    if os.path.exists(demo):
+        assert open(demo, encoding="utf8").read() == open(os.path.join(root, "web", "webgpu.js"), encoding="utf8").read()

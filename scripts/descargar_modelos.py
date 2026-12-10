@@ -2,8 +2,8 @@
 
 Los pesos (~1,2 GB) no van en el repositorio de GitHub. Se usan así:
 
-    python scripts/descargar_modelos.py --repo USUARIO/bachescan-modelos
-    # o bien:  $env:BACHESCAN_MODELS_REPO = "USUARIO/bachescan-modelos";  python scripts/descargar_modelos.py
+    python scripts/descargar_modelos.py                       # repositorio por defecto: VictorZA/bachescan-modelos
+    python scripts/descargar_modelos.py --repo OTRO/repositorio   # o la variable BACHESCAN_MODELS_REPO
 
 --sin-fp32 omite el SAM 2.1 en FP32 para el navegador (~311 MB), que solo usan las GPU sin soporte de FP16.
 Si el repositorio es privado, inicia sesión antes con `hf auth login` (el token no se guarda en este proyecto).
@@ -12,6 +12,7 @@ import argparse
 import os
 import sys
 
+REPO_POR_DEFECTO = "VictorZA/bachescan-modelos"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = os.path.join(ROOT, "models")
 NECESARIOS = [
@@ -23,7 +24,7 @@ NECESARIOS = [
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", default=os.environ.get("BACHESCAN_MODELS_REPO", ""), help="repositorio de modelos en Hugging Face")
+    ap.add_argument("--repo", default=os.environ.get("BACHESCAN_MODELS_REPO") or REPO_POR_DEFECTO, help="repositorio de modelos en Hugging Face")
     ap.add_argument("--revision", default=os.environ.get("BACHESCAN_MODELS_REVISION", "main"))
     ap.add_argument("--sin-fp32", action="store_true", help="no descargar SAM 2.1 en FP32 para el navegador")
     a = ap.parse_args()
@@ -31,8 +32,8 @@ def main() -> int:
     if not faltan:
         print("models/ ya tiene todos los pesos; no se descarga nada.")
         return 0
-    if not a.repo or a.repo.startswith("USUARIO/"):
-        print("Falta el repositorio de modelos: usa --repo USUARIO/bachescan-modelos o la variable BACHESCAN_MODELS_REPO.\n"
+    if not a.repo:
+        print("Falta el repositorio de modelos: usa --repo o la variable BACHESCAN_MODELS_REPO.\n"
               "Faltan: " + ", ".join(faltan), file=sys.stderr)
         return 1
     from huggingface_hub import snapshot_download

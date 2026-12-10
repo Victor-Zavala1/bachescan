@@ -20,7 +20,7 @@ library_name: ultralytics
 
 Pesos entrenados del prototipo **BacheScan**, que segmenta baches en vistas a nivel de calle y estima su tamaño y posición.
 El código, los notebooks y el detalle de los experimentos están en el repositorio del prototipo; esta carpeta se descarga
-con `python scripts/descargar_modelos.py --repo USUARIO/bachescan-modelos`.
+con `python scripts/descargar_modelos.py --repo VictorZA/bachescan-modelos`.
 
 | Archivo | Modelo | Tamaño | Uso en el prototipo |
 |---|---|---|---|

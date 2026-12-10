@@ -1,16 +1,3 @@
----
-title: BacheScan
-emoji: 🕳️
-colorFrom: yellow
-colorTo: gray
-sdk: docker
-app_port: 8000
-base_path: /app/
-pinned: false
-license: agpl-3.0
-short_description: Segmentación de baches en vistas de calle (YOLO11 + SAM 2.1)
----
-
 # BacheScan
 
 **Segmentación interactiva de baches sobre Google Maps y Street View, con medición de su tamaño y posición.**
@@ -110,11 +97,26 @@ navegador, 259 de 264 detecciones coinciden con las de PyTorch y sus máscaras t
 
 ## Ejecutarlo
 
-### En línea (Hugging Face Space)
+### Demo en el navegador (Hugging Face Space estático)
 
-El Space corre en CPU: el modo servidor con YOLO11m + SAM 2.1 tarda varios segundos por imagen. El **modo navegador**
-(*Ajustes → Motor de inferencia → Navegador*) usa la GPU de quien lo visita; necesita Chrome o Edge recientes. Si dentro de
-la página del Space no arranca WebGPU, abre la aplicación directamente en su dominio `*.hf.space`.
+La carpeta [`demo/`](demo/) es una página estática que ejecuta el detector YOLO11m y SAM 2.1 **en la GPU de quien la
+visita** (ONNX Runtime Web + WebGPU), sin servidor de inferencia: descarga los ONNX de
+[VictorZA/bachescan-modelos](https://huggingface.co/VictorZA/bachescan-modelos) (77 MB + 140 MB la primera vez; después
+quedan en la caché del navegador) y las imágenes no salen del equipo. Necesita Chrome o Edge 113+. Ofrece subir fotos,
+umbral, IoU del NMS y contorno con SAM; el mapa, Street View, la medición en metros y las correcciones requieren el
+prototipo completo con Docker. En una RTX 3060 analiza una imagen en ~0,6 s.
+
+![Demo estática con YOLO11m + SAM 2.1 en WebGPU](docs/img/demo_webgpu.jpg)
+
+Para probarla en local: `python -m http.server 8090 --directory demo` y abre <http://localhost:8090>. Se publica como
+Space estático (gratuito) subiendo solo esa carpeta:
+
+```bash
+hf repo create VictorZA/bachescan --repo-type space --space-sdk static
+hf upload VictorZA/bachescan demo . --repo-type space
+```
+
+`demo/webgpu.js` es una copia de `web/webgpu.js` (una prueba verifica que sean iguales).
 
 ### Con Docker
 
@@ -124,7 +126,7 @@ repositorio de modelos de Hugging Face al construir la imagen, o antes con `pyth
 ```bash
 git clone https://github.com/Victor-Zavala1/bachescan.git
 cd bachescan
-export BACHESCAN_MODELS_REPO=Victor-Zavala1/bachescan-modelos          # PowerShell: $env:BACHESCAN_MODELS_REPO = "Victor-Zavala1/bachescan-modelos"
+export BACHESCAN_MODELS_REPO=VictorZA/bachescan-modelos          # PowerShell: $env:BACHESCAN_MODELS_REPO = "VictorZA/bachescan-modelos"
 docker compose up --build -d                                        # CPU
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d   # GPU NVIDIA (CUDA 12.6)
 ```
@@ -139,7 +141,7 @@ pon delante un proxy inverso con HTTPS (WebGPU exige HTTPS fuera de `localhost`)
 python -m venv .venv && source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126   # o /whl/cpu
 pip install -r requirements.txt
-python scripts/descargar_modelos.py --repo Victor-Zavala1/bachescan-modelos
+python scripts/descargar_modelos.py --repo VictorZA/bachescan-modelos
 uvicorn main:app --port 8000
 python -m pytest tests -q
 ```
@@ -180,6 +182,7 @@ evaluación y la exportación están en `training/evaluar_*.py`, `training/nms_s
 ├── geospatial/              proyección al suelo, agrupación (DBSCAN) e índice de daño
 ├── ingestion/               cliente de Street View y muestreo de calles de OpenStreetMap
 ├── web/                     interfaz (Leaflet / Google Maps) e inferencia en el navegador (webgpu.js)
+├── demo/                    demo estática solo WebGPU (Space de Hugging Face)
 ├── models/                  pesos (se descargan; ver models/README.md)
 ├── training/                entrenamiento, evaluación y exportación
 ├── notebooks/               notebooks con sus resultados
