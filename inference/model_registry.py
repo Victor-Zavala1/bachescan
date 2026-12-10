@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 # mAP@0,5:0,95 de máscara en la partición de prueba (Tabla 9 del paper, media de 2 semillas en una A100).
 CATALOG: List[Dict[str, Any]] = [
     {"id": "yolo11n", "file": "pothole_yolo11n_seg.pt", "label": "YOLO11n-seg", "params_M": 2.8, "conf": 0.35,
-     "map50_95": 0.197, "note": "Rápido. Modelo del prototipo y del paper"},
+     "map50_95": 0.197, "note": "Rápido; el más eficiente sin GPU"},
     {"id": "yolo11s", "file": "pothole_yolo11s_seg.pt", "label": "YOLO11s-seg", "params_M": 10.1, "conf": 0.35,
      "map50_95": 0.184, "note": "3,5× más parámetros, sin mejora de exactitud"},
     {"id": "yolo11l", "file": "pothole_yolo11l_seg.pt", "label": "YOLO11l-seg", "params_M": 27.6, "conf": 0.30,
@@ -35,6 +35,22 @@ CATALOG: List[Dict[str, Any]] = [
     {"id": "yolosam", "file": "pothole_yolo11_det.pt", "sam_dir": "pothole_sam21_bplus", "label": "YOLO11m + SAM 2.1",
      "params_M": 93.4, "conf": 0.20, "iou": 0.40, "imgsz": 1024, "map50_95": 0.202,
      "note": "Detector entrenado con vistas de calle de 6 países (SVRDD + RDD2022) y contorno de SAM 2.1; el mejor en vistas de calle"},
+    # Dos etapas con los modelos anteriores (inference/det_crop.py): el mismo detector YOLO11m (cajas y confianza, mismo
+    # punto de operación) y, en lugar de SAM, YOLO11-seg o Mask R-CNN aplicados a un recorte alrededor de cada caja.
+    # Cajas idénticas a "yolosam"; solo cambia el contorno (training/evaluar_detector_mascaras.py). En nuestra prueba los
+    # cuatro dan contornos peores que SAM (F1 0,352-0,468 frente a 0,536): se ofrecen para comparar.
+    {"id": "det_yolo11n", "file": "pothole_yolo11_det.pt", "mask_model": "yolo11n", "label": "YOLO11m + YOLO11n-seg",
+     "params_M": 22.9, "conf": 0.20, "iou": 0.40, "imgsz": 1024, "map50_95": 0.068,
+     "note": "Detector de calle y contorno de YOLO11n-seg en un recorte de cada caja; contornos peores que con SAM"},
+    {"id": "det_yolo11s", "file": "pothole_yolo11_det.pt", "mask_model": "yolo11s", "label": "YOLO11m + YOLO11s-seg",
+     "params_M": 30.2, "conf": 0.20, "iou": 0.40, "imgsz": 1024, "map50_95": 0.089,
+     "note": "Detector de calle y contorno de YOLO11s-seg en un recorte de cada caja; contornos peores que con SAM"},
+    {"id": "det_yolo11l", "file": "pothole_yolo11_det.pt", "mask_model": "yolo11l", "label": "YOLO11m + YOLO11l-seg",
+     "params_M": 47.7, "conf": 0.20, "iou": 0.40, "imgsz": 1024, "map50_95": 0.092,
+     "note": "Detector de calle y contorno de YOLO11l-seg en un recorte de cada caja; contornos peores que con SAM"},
+    {"id": "det_maskrcnn", "file": "pothole_yolo11_det.pt", "mask_model": "maskrcnn", "label": "YOLO11m + Mask R-CNN",
+     "params_M": 64.0, "conf": 0.20, "iou": 0.40, "imgsz": 1024, "map50_95": 0.112,
+     "note": "Detector de calle y contorno de Mask R-CNN en un recorte de cada caja; contornos peores que con SAM"},
 ]
 
 
@@ -52,6 +68,9 @@ class ModelRegistry:
         if "components" in entry:
             by_id = {e["id"]: e for e in CATALOG}
             return [self.path(by_id[c]) for c in entry["components"]]
+        if "mask_model" in entry:
+            by_id = {e["id"]: e for e in CATALOG}
+            return [self.path(entry), self.path(by_id[entry["mask_model"]])]
         if "sam_dir" in entry:
             by_id = {e["id"]: e for e in CATALOG}
             fused = [self.path(by_id[entry["fuse_with"]])] if entry.get("fuse_with") else []
@@ -86,6 +105,15 @@ class ModelRegistry:
             with self._registry_lock:
                 if e["id"] not in self._loaded:
                     self._loaded[e["id"]] = EnsembleSegmenter(members, conf=e["conf"])
+                    self._locks[e["id"]] = threading.Lock()
+                return self._loaded[e["id"]]
+        if "mask_model" in e:
+            from inference.det_crop import DetectorCropSegmenter
+            mask_seg, mask_lock = self.get(e["mask_model"]), self.lock(e["mask_model"])   # before the registry lock
+            with self._registry_lock:
+                if e["id"] not in self._loaded:
+                    self._loaded[e["id"]] = DetectorCropSegmenter(self.path(e), mask_seg, mask_lock, conf=e["conf"],
+                                                                  iou=e.get("iou", 0.40), imgsz=e.get("imgsz", 1024))
                     self._locks[e["id"]] = threading.Lock()
                 return self._loaded[e["id"]]
         # second detector whose boxes are fused with the YOLO boxes (loaded before taking the non-reentrant lock)

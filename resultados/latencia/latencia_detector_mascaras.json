@@ -1,0 +1,32 @@
+{
+ "gpu": "NVIDIA GeForce RTX 3060",
+ "n_frames": 40,
+ "det_yolo11n": {
+  "gpu_ms_median": 78.12620000913739,
+  "gpu_ms_p90": 1719.7779800015269,
+  "dets_mean": 2.3,
+  "cpu_ms_median": 421.38440000417177,
+  "cpu_ms_p90": 447.9857500176877
+ },
+ "det_yolo11s": {
+  "gpu_ms_median": 64.21960001171101,
+  "gpu_ms_p90": 895.4345999838552,
+  "dets_mean": 2.3,
+  "cpu_ms_median": 454.7243000124581,
+  "cpu_ms_p90": 519.2708899790887
+ },
+ "det_yolo11l": {
+  "gpu_ms_median": 65.82520001393277,
+  "gpu_ms_p90": 587.242819997482,
+  "dets_mean": 2.3,
+  "cpu_ms_median": 627.1481500152731,
+  "cpu_ms_p90": 876.3149000209523
+ },
+ "det_maskrcnn": {
+  "gpu_ms_median": 100.15059998841025,
+  "gpu_ms_p90": 309.6114199986914,
+  "dets_mean": 2.3,
+  "cpu_ms_median": 904.7457999986364,
+  "cpu_ms_p90": 1385.524559993064
+ }
+}

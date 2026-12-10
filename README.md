@@ -30,8 +30,8 @@ Sempertegui, Lenin Vladimir Usca Huamani y Fidel Vladimir Rios Lira.
 
 1. **Imagen.** El usuario recorre Street View en el mapa (con su propia clave de Google, que solo vive en la memoria de la
    pestaña) o sube fotos. Sin clave, el mapa es de OpenStreetMap.
-2. **Segmentación.** El servidor (PyTorch) aplica el modelo elegido: YOLO11n/s/l-seg, Mask R-CNN, un ensamble de ambos o
-   el modelo de dos etapas **YOLO11m + SAM 2.1**: un detector YOLO11m a 1 024 px propone cajas y SAM 2.1, con su
+2. **Segmentación.** El servidor (PyTorch) aplica el modelo elegido. Por defecto es el modelo de dos etapas
+   **YOLO11m + SAM 2.1** (también se puede elegir YOLO11n/s/l-seg, Mask R-CNN o un ensamble de ambos): un detector YOLO11m a 1 024 px propone cajas y SAM 2.1, con su
    decodificador de máscaras ajustado a baches, dibuja el contorno de cada una.
 3. **Medición.** Con la pose de la vista (cabeceo, rumbo, campo de visión y altura de la cámara) cada píxel del contorno se
    proyecta al plano del suelo: distancia, diámetro, área y coordenadas; la severidad se clasifica por diámetro.
@@ -99,6 +99,24 @@ Checa, Noruega, EE. UU. y China): 8 362 imágenes de entrenamiento, con imágene
 TTA, inferencia por recortes, fusión de cajas con Mask R-CNN y pseudoetiquetado no mejoraron en validación y se descartaron.
 Bajar el IoU del NMS de 0,7 (valor por defecto de Ultralytics) a 0,40 sumó +0,030 de F1 [IC 95 %: +0,018; +0,043].
 
+### Latencia por vista
+
+Medida con [`training/latencia_modelos.py`](training/latencia_modelos.py) (40 imágenes de prueba a 640 × 640;
+segmentación + máscaras + medición):
+
+| Modelo | GPU RTX 3060 (mediana · P90) | CPU (mediana) |
+|---|---|---|
+| YOLO11n-seg | 14,7 ms · 21,0 ms | 36 ms |
+| YOLO11m + SAM 2.1 (por defecto) | 107,9 ms · 127,6 ms | 2 072 ms |
+| YOLO11m + YOLO11n-seg | 78,1 ms · 1 720 ms | 421 ms |
+| YOLO11m + YOLO11s-seg | 64,2 ms · 895 ms | 455 ms |
+| YOLO11m + YOLO11l-seg | 65,8 ms · 587 ms | 627 ms |
+| YOLO11m + Mask R-CNN | 100,2 ms · 310 ms | 905 ms |
+
+El modelo de dos etapas es el que encuentra baches en vistas de calle (F1 0,622 frente a 0,072), pero sin GPU tarda unos
+2 s por vista; en un servidor sin GPU conviene usar el modo navegador (WebGPU) o elegir YOLO11n-seg
+(`POTHOLE_SEG_MODEL=yolo11n` en `.env`).
+
 ### Contornos en nuestra partición de prueba
 
 101 fotos, 274 baches, métricas de máscara, cada modelo en su umbral validado (RTX 3060):
@@ -110,9 +128,22 @@ Bajar el IoU del NMS de 0,7 (valor por defecto de Ultralytics) a 0,40 sumó +0,0
 | Ensamble YOLO11n-seg + Mask R-CNN | 0,712 | 0,423 | 0,531 | 0,218 | 74 |
 | YOLO11m + SAM 2.1 (servidor, PyTorch) | 0,550 | 0,522 | 0,536 | 0,201 | 111 |
 | YOLO11m + SAM 2.1 (navegador, WebGPU FP16) | 0,557 | 0,536 | 0,546 | 0,200 | ~590 |
+| YOLO11m + YOLO11n-seg | 0,362 | 0,343 | 0,352 | 0,068 | 480 |
+| YOLO11m + YOLO11s-seg | 0,438 | 0,416 | 0,427 | 0,089 | 285 |
+| YOLO11m + YOLO11l-seg | 0,454 | 0,431 | 0,442 | 0,092 | 262 |
+| YOLO11m + Mask R-CNN | 0,481 | 0,456 | 0,468 | 0,112 | 195 |
 
 En estas fotos cercanas ninguna diferencia de F1 es significativa (bootstrap pareado de imágenes, 2 000 remuestreos). En el
 navegador, 259 de 264 detecciones coinciden con las de PyTorch y sus máscaras tienen un IoU medio de 0,970.
+
+Las cuatro últimas filas usan el **mismo detector YOLO11m con los modelos de una etapa en lugar de SAM**
+([`inference/det_crop.py`](inference/det_crop.py), modelos `det_*` en la interfaz): el modelo de máscaras se aplica a un
+recorte alrededor de cada caja (25 % de margen) y el contorno es la instancia que mejor coincide con la caja; si ninguna
+supera un IoU de 0,10, queda la caja. Las cajas son las del detector, así que en vistas de calle el F1 de caja es el mismo
+(0,622). Aun así los contornos empeoran frente a SAM en las cuatro variantes (p. ej. Mask R-CNN −0,067 de F1, IC 95 %
+[−0,123; −0,025]): entrenados solo con fotos cercanas, estos modelos no reconocen el bache en muchos recortes, mientras que
+SAM siempre devuelve una máscara ajustada a la caja. Además, su latencia en GPU tiene colas largas porque los recortes
+cambian de tamaño. Reproducible con [`training/evaluar_detector_mascaras.py`](training/evaluar_detector_mascaras.py).
 
 ## Ejecutarlo
 

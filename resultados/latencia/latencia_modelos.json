@@ -1,0 +1,18 @@
+{
+ "gpu": "NVIDIA GeForce RTX 3060",
+ "n_frames": 40,
+ "yolo11n": {
+  "gpu_ms_median": 14.739050006028265,
+  "gpu_ms_p90": 21.038190001854673,
+  "dets_mean": 1.875,
+  "cpu_ms_median": 35.973149992059916,
+  "cpu_ms_p90": 38.91158000915311
+ },
+ "yolosam": {
+  "gpu_ms_median": 107.9197000071872,
+  "gpu_ms_p90": 127.62507001170889,
+  "dets_mean": 2.3,
+  "cpu_ms_median": 2071.898249996593,
+  "cpu_ms_p90": 2109.59135000885
+ }
+}

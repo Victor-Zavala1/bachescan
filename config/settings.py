@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     POTHOLE_SEG_WEIGHTS: str = os.path.join("models", "pothole_yolo11n_seg.pt")
     POTHOLE_SEG_CONF: float = 0.35
     POTHOLE_MODELS_DIR: str = "models"
-    POTHOLE_SEG_MODEL: str = "yolo11n"     # default model id (see inference/model_registry.py)
+    POTHOLE_SEG_MODEL: str = "yolosam"     # default model id (see inference/model_registry.py); falls back to the first available
     INFERENCE_DEVICE: str = "auto"         # "auto" (CUDA if available), "cuda:0" or "cpu"
     INFERENCE_HALF: bool = True            # FP16 for YOLO on CUDA (ignored on CPU)
     ROAD_FILTER_MODEL: str = "nvidia/segformer-b1-finetuned-cityscapes-1024-1024"
