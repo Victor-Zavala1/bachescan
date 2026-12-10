@@ -70,23 +70,40 @@ sin «Contorno con SAM 2.1» solo corre el detector y la medición usa la caja e
 
 ## Resultados
 
-### Comparación de arquitecturas
+### Comparación de los modelos
 
-Siete arquitecturas entrenadas en igualdad de condiciones (A100, dos semillas) sobre un conjunto público de fotos de baches
-re-partido por fotografía de origen, porque la partición original tenía fuga de datos (las mismas fotos aumentadas en
-entrenamiento y prueba). Partición de prueba, métricas de máscara, media ± desviación estándar:
+Partición de prueba de nuestras fotos (101 imágenes, 274 baches), métricas de máscara con IoU ≥ 0,5, cada modelo en su
+umbral validado, latencia media por imagen en una RTX 3060 (Tabla 15 del artículo):
 
-| Modelo | Parám. (M) | mAP50 | mAP50:95 | P | R | F1 | ms/img |
+| Modelo | Conf. | P | R | F1 | AP50 | AP50:95 | ms/img |
 |---|---|---|---|---|---|---|---|
-| YOLOv8n-seg | 3,3 | 0,376 ± 0,015 | 0,176 ± 0,000 | 0,508 | 0,449 | 0,476 ± 0,013 | 14,6 |
-| YOLO11n-seg | 2,8 | 0,398 ± 0,000 | 0,197 ± 0,006 | 0,495 | 0,449 | 0,471 ± 0,022 | 16,6 |
-| YOLO11s-seg | 10,1 | 0,386 ± 0,015 | 0,184 ± 0,003 | 0,541 | 0,412 | 0,468 ± 0,034 | 16,1 |
-| YOLO11m-seg | 22,4 | 0,375 ± 0,020 | 0,172 ± 0,013 | 0,578 | 0,434 | 0,495 ± 0,057 | 18,2 |
-| YOLO11l-seg | 27,6 | 0,419 ± 0,014 | 0,200 ± 0,013 | 0,516 | 0,438 | 0,473 ± 0,011 | 25,9 |
-| Mask R-CNN R50-FPN | 43,9 | **0,481 ± 0,045** | **0,242 ± 0,002** | 0,623 | 0,485 | **0,543 ± 0,015** | 33,7 |
-| Mask R-CNN R50-FPN v2 | 45,9 | 0,445 ± 0,007 | 0,227 ± 0,003 | 0,612 | 0,482 | 0,539 ± 0,034 | 36,4 |
+| YOLO11n-seg | 0,35 | 0,561 | 0,438 | 0,492 | 0,368 | 0,170 | 49 |
+| Mask R-CNN R50-FPN | 0,80 | 0,638 | 0,438 | 0,519 | 0,440 | 0,237 | 57 |
+| Ensamble YOLO11n-seg + Mask R-CNN | 0,50 | 0,712 | 0,423 | 0,531 | 0,435 | 0,218 | 74 |
+| YOLO11m (640 px, sin RDD2022) + SAM 2.1 | 0,40 | 0,569 | 0,449 | 0,502 | 0,410 | 0,196 | 95 |
+| **YOLO11m (1 024 px) + SAM 2.1 (por defecto)** | 0,20 | 0,550 | 0,522 | **0,536** | 0,414 | 0,201 | 111 |
+| YOLO11m + SAM 2.1 en el navegador (WebGPU, FP16) | 0,20 | 0,557 | 0,536 | 0,546 | 0,417 | 0,200 | ~590 |
+| YOLO11m + YOLO11n-seg | 0,20 | 0,362 | 0,343 | 0,352 | 0,178 | 0,068 | 480 |
+| YOLO11m + YOLO11s-seg | 0,20 | 0,438 | 0,416 | 0,427 | 0,272 | 0,089 | 285 |
+| YOLO11m + YOLO11l-seg | 0,20 | 0,454 | 0,431 | 0,442 | 0,280 | 0,092 | 262 |
+| YOLO11m + Mask R-CNN | 0,20 | 0,481 | 0,456 | 0,468 | 0,316 | 0,112 | 195 |
 
-![Comparación de arquitecturas](docs/img/fig_comparacion_modelos.png)
+En estas fotos cercanas el modelo de dos etapas empata con los modelos de una etapa: ninguna diferencia de F1 entre las seis
+primeras filas es significativa (bootstrap pareado de imágenes, 2 000 remuestreos). En el navegador, 259 de 264 detecciones
+coinciden con las de PyTorch y sus máscaras tienen un IoU medio de 0,970. La diferencia está en las vistas de calle
+(sección siguiente).
+
+Las cuatro últimas filas usan el **mismo detector YOLO11m con los modelos de una etapa en lugar de SAM**
+([`inference/det_crop.py`](inference/det_crop.py), modelos `det_*` en la interfaz): el modelo de máscaras se aplica a un
+recorte alrededor de cada caja (25 % de margen) y el contorno es la instancia que mejor coincide con la caja; si ninguna
+supera un IoU de 0,10, queda la caja. Las cajas son las del detector, así que en vistas de calle el F1 de caja es el mismo
+(0,622). Aun así los contornos empeoran frente a SAM en las cuatro variantes (p. ej. Mask R-CNN −0,067 de F1, IC 95 %
+[−0,123; −0,025]): entrenados solo con fotos cercanas, estos modelos no reconocen el bache en muchos recortes, mientras que
+SAM siempre devuelve una máscara ajustada a la caja. Además, su latencia en GPU tiene colas largas porque los recortes
+cambian de tamaño. Reproducible con [`training/evaluar_detector_mascaras.py`](training/evaluar_detector_mascaras.py).
+
+La elección de YOLO11n-seg y Mask R-CNN entre siete arquitecturas de una etapa (YOLOv8n-seg, YOLO11n/s/m/l-seg y Mask
+R-CNN v1/v2, dos semillas) está en el [notebook de entrenamiento](notebooks/BacheScan_entrenamiento.ipynb).
 
 ### Modelo de dos etapas en vistas de calle
 
@@ -96,8 +113,8 @@ Checa, Noruega, EE. UU. y China): 8 362 imágenes de entrenamiento, con imágene
 
 | Detector | P | R | F1 | AP50 | AP50:95 |
 |---|---|---|---|---|---|
-| YOLO11n-seg (prototipo) | 0,091 | 0,059 | 0,072 | 0,012 | 0,004 |
-| Detector v1 (YOLO11m 640 px, sin RDD2022) | 0,285 | 0,166 | 0,210 | 0,104 | 0,034 |
+| YOLO11n-seg (solo fotos) | 0,091 | 0,059 | 0,072 | 0,012 | 0,004 |
+| YOLO11m 640 px, sin RDD2022 | 0,285 | 0,166 | 0,210 | 0,104 | 0,034 |
 | YOLO11m 640 px | 0,645 | 0,521 | 0,576 | 0,534 | 0,242 |
 | YOLO11l 1 024 px | 0,712 | 0,507 | 0,592 | 0,569 | 0,266 |
 | **YOLO11m 1 024 px, NMS 0,40 (elegido)** | **0,715** | **0,551** | **0,622** | **0,583** | 0,272 |
@@ -124,34 +141,6 @@ segmentación + máscaras + medición):
 El modelo de dos etapas es el que encuentra baches en vistas de calle (F1 0,622 frente a 0,072), pero sin GPU tarda unos
 2 s por vista; en un servidor sin GPU conviene usar el modo navegador (WebGPU) o elegir YOLO11n-seg
 (`POTHOLE_SEG_MODEL=yolo11n` en `.env`).
-
-### Contornos en nuestra partición de prueba
-
-101 fotos, 274 baches, métricas de máscara, cada modelo en su umbral validado (RTX 3060):
-
-| Modelo | P | R | F1 | AP50:95 | ms/img |
-|---|---|---|---|---|---|
-| YOLO11n-seg | 0,561 | 0,438 | 0,492 | 0,170 | 49 |
-| Mask R-CNN R50-FPN | 0,638 | 0,438 | 0,519 | 0,237 | 57 |
-| Ensamble YOLO11n-seg + Mask R-CNN | 0,712 | 0,423 | 0,531 | 0,218 | 74 |
-| YOLO11m + SAM 2.1 (servidor, PyTorch) | 0,550 | 0,522 | 0,536 | 0,201 | 111 |
-| YOLO11m + SAM 2.1 (navegador, WebGPU FP16) | 0,557 | 0,536 | 0,546 | 0,200 | ~590 |
-| YOLO11m + YOLO11n-seg | 0,362 | 0,343 | 0,352 | 0,068 | 480 |
-| YOLO11m + YOLO11s-seg | 0,438 | 0,416 | 0,427 | 0,089 | 285 |
-| YOLO11m + YOLO11l-seg | 0,454 | 0,431 | 0,442 | 0,092 | 262 |
-| YOLO11m + Mask R-CNN | 0,481 | 0,456 | 0,468 | 0,112 | 195 |
-
-En estas fotos cercanas ninguna diferencia de F1 es significativa (bootstrap pareado de imágenes, 2 000 remuestreos). En el
-navegador, 259 de 264 detecciones coinciden con las de PyTorch y sus máscaras tienen un IoU medio de 0,970.
-
-Las cuatro últimas filas usan el **mismo detector YOLO11m con los modelos de una etapa en lugar de SAM**
-([`inference/det_crop.py`](inference/det_crop.py), modelos `det_*` en la interfaz): el modelo de máscaras se aplica a un
-recorte alrededor de cada caja (25 % de margen) y el contorno es la instancia que mejor coincide con la caja; si ninguna
-supera un IoU de 0,10, queda la caja. Las cajas son las del detector, así que en vistas de calle el F1 de caja es el mismo
-(0,622). Aun así los contornos empeoran frente a SAM en las cuatro variantes (p. ej. Mask R-CNN −0,067 de F1, IC 95 %
-[−0,123; −0,025]): entrenados solo con fotos cercanas, estos modelos no reconocen el bache en muchos recortes, mientras que
-SAM siempre devuelve una máscara ajustada a la caja. Además, su latencia en GPU tiene colas largas porque los recortes
-cambian de tamaño. Reproducible con [`training/evaluar_detector_mascaras.py`](training/evaluar_detector_mascaras.py).
 
 ## Ejecutarlo
 
